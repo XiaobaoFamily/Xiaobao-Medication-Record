@@ -352,7 +352,7 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
   $('weight-lbs').oninput = () => {
     const value = Number($('weight-lbs').value); $('weight-kg').value = value > 0 && Number.isFinite(value) ? Number(lbsToKg(value).toFixed(6)) : '';
   };
-  return { load, getRows: () => rows, deleteHealthRecord, setSession(next) {
+  return { load, getRows: () => rows, hasLoaded: () => ready, deleteHealthRecord, setSession(next) {
     if (session?.user.id === next?.user.id) { session = next; return; }
     session = next; generation++; rows = []; defaults = foodEntryDefaults(); ready = false; defaultsLoaded = false;
     for (const kind of Object.keys(titles)) { pages[kind] = 1; clearEditor(kind); render(kind); renderTrend(kind); message(kind, ''); }

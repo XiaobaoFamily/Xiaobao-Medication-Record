@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="./styles.css?v=38" />
+    <link rel="stylesheet" href="./styles.css?v=39" />
     <title>小宝大事记</title>
   </head>
   <body>
@@ -70,26 +70,33 @@
 
       <div id="app" class="hidden">
         <section class="summary hidden" data-tab-panel="dashboard" aria-label="今日汇总">
-          <article class="metric metric-accent">
-            <span>今日用药</span>
-            <strong id="medicine-total">0</strong>
-            <small>次</small>
-          </article>
-          <article class="metric">
-            <span>吸入药</span>
-            <strong id="inhaled-total">0</strong>
-            <small>次</small>
-          </article>
-          <article class="metric">
-            <span>口服药</span>
-            <strong id="oral-total">0</strong>
-            <small>次</small>
-          </article>
-          <article class="metric">
-            <span>行为</span>
-            <strong id="behavior-total">0</strong>
-            <small>次</small>
-          </article>
+          <div class="daily-metrics">
+            <article class="metric metric-accent">
+              <span>今日用药</span>
+              <strong id="medicine-total">0</strong>
+              <small>次</small>
+            </article>
+            <article class="metric calorie-metric">
+              <span>今日已摄入热量</span>
+              <strong id="today-calories" aria-live="polite">—</strong>
+              <small>卡</small>
+            </article>
+            <article class="metric">
+              <span>吸入药</span>
+              <strong id="inhaled-total">0</strong>
+              <small>次</small>
+            </article>
+            <article class="metric">
+              <span>口服药</span>
+              <strong id="oral-total">0</strong>
+              <small>次</small>
+            </article>
+            <article class="metric">
+              <span>行为</span>
+              <strong id="behavior-total">0</strong>
+              <small>次</small>
+            </article>
+          </div>
           <article class="metric care-metric">
             <span>上次大便</span>
             <strong id="last-bowel-movement">暂无记录</strong>
@@ -497,6 +504,6 @@
     </template>
 
     <script src="./config.js"></script>
-    <script type="module" src="./app.js?v=38"></script>
+    <script type="module" src="./app.js?v=39"></script>
   </body>
 </html>

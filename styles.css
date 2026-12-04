@@ -67,7 +67,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .delete-button { color: #9b4b45; font-size: 0.78rem; opacity: 0; transition: opacity 160ms ease; }
 .record-row:hover .delete-button, .delete-button:focus { opacity: 1; }
 
-.summary { display: grid; grid-template-columns: 1.35fr repeat(3, 1fr); gap: 12px; margin: 34px 0 18px; }
+.summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 34px 0 18px; }
+.daily-metrics { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1.25fr)) repeat(3, minmax(0, 1fr)); gap: 12px; }
+.calorie-metric { background: var(--soft); }
 .metric { min-height: 132px; padding: 20px; border: 1px solid var(--line); border-radius: 20px; background: rgba(255,255,255,0.72); }
 .metric span { display: block; color: var(--muted); font-size: 0.78rem; font-weight: 700; }
 .metric strong { display: inline-block; margin: 16px 4px 0 0; font: 700 2.3rem/1 Georgia, serif; }
@@ -82,7 +84,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .reminder-metric[data-status="complete"] { border-color: #82ab91; background: #eaf5ed; }
 .reminder-metric[data-status="complete"] strong { color: #28613c; }
 .reminder-metric[data-status="upcoming"] { border-color: #d6c394; }
-.care-metric { grid-column: span 2; min-height: 112px; }
+.care-metric { min-height: 112px; }
 .care-metric strong { display: block; margin-top: 10px; font: 700 1.35rem/1.2 Georgia, serif; }
 .care-metric small { display: block; margin-top: 6px; }
 .brushing-metric[data-status="recent"] { border-color: #82ab91; background: #eaf5ed; }
@@ -262,8 +264,12 @@ code { padding: 2px 6px; border-radius: 5px; background: var(--soft); }
   .topbar h1 { font-size: clamp(1.72rem, 8vw, 2.3rem); }
   .summary { grid-template-columns: repeat(2, 1fr); }
   .metric { min-height: 112px; }
-  .metric-accent { grid-column: span 2; }
-  .care-metric { grid-column: span 1; }
+  .daily-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .daily-metrics > .metric { padding-inline: 12px; }
+  .daily-metrics > .metric-accent, .daily-metrics > .calorie-metric {
+    grid-column: 1 / -1;
+    padding-inline: 20px;
+  }
   .all-time-summary { grid-template-columns: repeat(2, 1fr); }
   .all-time-heading { grid-column: 1 / -1; padding: 14px 18px; }
   .form-grid { grid-template-columns: 1fr; }

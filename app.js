@@ -1,8 +1,8 @@
-import { foodTotals, displayNumber, kgToLbs } from "./health-data.js";
+import { foodTotals, displayNumber, kgToLbs, foodDay } from "./health-data.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createInsightsUI } from "./insights.js?v=38";
+import { createInsightsUI } from "./insights.js?v=39";
 
-import { createHealthUI, selectHealthEntry } from "./health.js?v=38";
+import { createHealthUI, selectHealthEntry } from "./health.js?v=39";
 
 const config = window.APP_CONFIG ?? {};
 const configured =
@@ -514,7 +514,10 @@ if (!configured) {
     document.querySelector(`input[name="type"][value="${kind}"]`).checked = true;
     applyTypeDefaults(kind);
     setActiveTab("record");
-  }, renderRecordsPage);
+  }, () => {
+    renderRecordsPage();
+    renderTodayCalories();
+  });
   let allRecords = [];
   let medications = [];
   let medicalHistory = [];
@@ -526,6 +529,7 @@ if (!configured) {
 
   async function renderSession(session) {
     healthUI.setSession(session && allowedUserIds.has(session.user.id) ? session : null);
+    renderTodayCalories();
     if (session && !allowedUserIds.has(session.user.id)) {
       recordsLoadVersion++;
       allRecords = [];
@@ -1116,6 +1120,25 @@ if (!configured) {
     }
     return occurrenceById;
   }
+
+  function renderTodayCalories() {
+    const total = $("#today-calories");
+    if (!healthUI.hasLoaded()) {
+      total.textContent = "—";
+      return;
+    }
+    const today = foodDay();
+    const foods = healthUI.getRows()
+      .filter(row => row.kind === "food" && foodDay(row.occurred_at) === today)
+      .flatMap(row => row.foods);
+    const calories = foods.length ? foodTotals(foods).calories : 0;
+    total.textContent = displayNumber(calories);
+  }
+
+  elements.dashboardTab.addEventListener("click", renderTodayCalories);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) renderTodayCalories();
+  });
 
   function filteredRecords() {
     const type = elements.recordFilter.value;
