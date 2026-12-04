@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const source = await readFile(new URL('../health-data.js', import.meta.url), 'utf8');
+const { DEFAULT_FOODS, kgToLbs, lbsToKg, foodTotals, validateFoods, chicagoDay } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const close = (actual, expected) => assert(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
+close(foodTotals(DEFAULT_FOODS).calories, 181.5);
+assert.deepEqual(foodTotals(DEFAULT_FOODS), { calories: 181.5, grams: 15, unknownGrams: false });
+const snack = structuredClone(DEFAULT_FOODS);
+snack[0].quantity = 3; snack[1].quantity = 2; snack[2].quantity = 0.3;
+close(foodTotals(snack).calories, 193);
+assert.equal(foodTotals(snack).unknownGrams, true);
+snack[0].grams = 6; snack[1].grams = 1;
+assert.deepEqual(foodTotals(snack), { calories: 193, grams: 23, unknownGrams: false });
+assert.equal(DEFAULT_FOODS[2].unit, '根'); assert.equal(DEFAULT_FOODS[2].trackGrams, false);
+assert.equal(DEFAULT_FOODS[3].unit, '袋'); assert.equal(DEFAULT_FOODS[3].trackGrams, false);
+const snapshot = structuredClone(snack);
+snack[3].calories = 100; close(foodTotals(snapshot).calories, 193); close(foodTotals(snack).calories, 223);
+for (const kg of [0.1, 3.5, 4.25, 6]) close(lbsToKg(kgToLbs(kg)), kg);
+close(lbsToKg(1), 0.45359237);
+assert.equal(chicagoDay('2026-12-04T05:59:00Z'), '2026-12-03');
+assert.equal(chicagoDay('2026-12-04T06:00:00Z'), '2026-12-04');
+assert.equal(chicagoDay('2026-07-04T04:59:00Z'), '2026-07-03');
+assert.equal(chicagoDay('2026-07-04T05:00:00Z'), '2026-07-04');
+for (const [key, value] of [['base', 0], ['base', NaN], ['quantity', -1], ['calories', Infinity], ['grams', 0], ['name', ' ']]) {
+  const invalid = structuredClone(DEFAULT_FOODS); invalid[0][key] = value;
+  assert.throws(() => validateFoods(invalid));
+}
+assert.throws(() => validateFoods([]));
+const zero = DEFAULT_FOODS.map(f => ({ ...f, quantity: 0 }));
+assert.deepEqual(foodTotals(zero), { calories: 0, grams: 0, unknownGrams: false });
+const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+for (const kind of ['breathing', 'weight', 'food']) assert(index.includes(`id="${kind}-tab"`));
+const sql = await readFile(new URL('../supabase/add_health_tracking.sql', import.meta.url), 'utf8');
+const seeded = JSON.parse(sql.match(/values \('food_defaults', '(\[[\s\S]*?\])'::jsonb/)[1]);
+assert.deepEqual(seeded, DEFAULT_FOODS, 'Database and UI defaults agree');
+const schema = await readFile(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
+assert(schema.endsWith(sql), 'Fresh schema includes the same migration');
+console.log('Health defaults, fractional portions, grams, snapshots, kg/lbs, date boundaries and migration checks passed.');

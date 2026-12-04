@@ -1,0 +1,34 @@
+export const DEFAULT_FOODS = [
+  { name: '大冻干', unit: '颗', base: 3, calories: 5, grams: null, quantity: 0 },
+  { name: '小冻干', unit: '颗', base: 1, calories: 1, grams: null, quantity: 0 },
+  { name: '猫条', unit: '根', trackGrams: false, base: 1, calories: 15, grams: null, quantity: 0 },
+  { name: '湿粮', unit: '袋', trackGrams: false, base: 1, calories: 80, grams: null, quantity: 1.5 },
+  { name: '干粮', unit: '克', base: 1, calories: 4.1, grams: 1, quantity: 15 },
+];
+export const kgToLbs = kg => kg / 0.45359237;
+export const lbsToKg = lbs => lbs * 0.45359237;
+export const displayNumber = n => Number(n.toFixed(2)).toString();
+export function validateFoods(foods) {
+  if (!Array.isArray(foods) || !foods.length) throw new Error('请至少填写一种食物。');
+  for (const f of foods) {
+    if (!f.name?.trim() || !f.unit?.trim() || !Number.isFinite(f.base) || f.base <= 0 ||
+        !Number.isFinite(f.calories) || f.calories < 0 || !Number.isFinite(f.quantity) || f.quantity < 0 ||
+        (f.grams !== null && (!Number.isFinite(f.grams) || f.grams <= 0))) {
+      throw new Error('请填写食物名称、单位和有效的数值；每份数量、克重须大于 0，热量和食用量可为 0。');
+    }
+  }
+  return foods;
+}
+export function foodTotals(foods) {
+  validateFoods(foods);
+  return foods.reduce((total, f) => {
+    total.calories += f.quantity / f.base * f.calories;
+    if (f.trackGrams === false) return total;
+    if (f.quantity > 0 && f.grams === null) total.unknownGrams = true;
+    else total.grams += f.quantity / f.base * (f.grams ?? 0);
+    return total;
+  }, { calories: 0, grams: 0, unknownGrams: false });
+}
+export function chicagoDay(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(date));
+}

@@ -1,5 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createInsightsUI } from "./insights.js?v=32";
+import { createInsightsUI } from "./insights.js?v=33";
+
+import { createHealthUI } from "./health.js?v=33";
 
 const config = window.APP_CONFIG ?? {};
 const configured =
@@ -199,7 +201,7 @@ function show(element, visible) {
 }
 
 function setActiveTab(tab, scrollToTop = true) {
-  const activeTab = ["dashboard", "record", "medical", "insights"].includes(tab) ? tab : "record";
+  const activeTab = ["dashboard", "record", "medical", "insights", "breathing", "weight", "food"].includes(tab) ? tab : "record";
   document.querySelectorAll("[data-tab-panel]").forEach((panel) => {
     show(panel, panel.dataset.tabPanel === activeTab);
   });
@@ -216,6 +218,11 @@ function setActiveTab(tab, scrollToTop = true) {
   elements.insightsTab.classList.toggle("active", activeTab === "insights");
   elements.insightsTab.setAttribute("aria-pressed", String(activeTab === "insights"));
 
+  for (const name of ["breathing", "weight", "food"]) {
+    const button = document.querySelector(`#${name}-tab`);
+    button.classList.toggle("active", activeTab === name);
+    button.setAttribute("aria-pressed", String(activeTab === name));
+  }
   try {
     localStorage.setItem(TAB_STORAGE_KEY, activeTab);
   } catch {
@@ -484,12 +491,17 @@ elements.insightsTab.addEventListener("click", () => setActiveTab("insights"));
 elements.medicationsViewTab.addEventListener("click", () => setMedicalView("medications"));
 elements.timelineViewTab.addEventListener("click", () => setMedicalView("timeline"));
 
+for (const name of ["breathing", "weight", "food"]) {
+  document.querySelector(`#${name}-tab`).addEventListener("click", () => setActiveTab(name));
+}
+
 if (!configured) {
   show(elements.setup, true);
 } else {
   const supabase = createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY, {
     auth: { persistSession: true, detectSessionInUrl: true },
   });
+  const healthUI = createHealthUI(supabase);
   let allRecords = [];
   let medications = [];
   let medicalHistory = [];
@@ -500,6 +512,7 @@ if (!configured) {
   let recordsLoadVersion = 0;
 
   async function renderSession(session) {
+    healthUI.setSession(session && allowedUserIds.has(session.user.id) ? session : null);
     if (session && !allowedUserIds.has(session.user.id)) {
       recordsLoadVersion++;
       allRecords = [];
@@ -524,7 +537,7 @@ if (!configured) {
     show(elements.app, signedIn && !settingPassword);
     show(elements.signOut, signedIn && !settingPassword);
     if (signedIn && !settingPassword) {
-      await Promise.all([loadRecords(), loadMedications(), loadMedicalHistory()]);
+      await Promise.all([loadRecords(), loadMedications(), loadMedicalHistory(), healthUI.load()]);
     }
   }
 
