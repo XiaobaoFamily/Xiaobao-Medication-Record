@@ -28,6 +28,10 @@ export function createInsightsUI(root = document) {
       get('insights-counts').textContent = `${data.rows.length} 条记录 · ${data.coughs.length} 条咳嗽记录 · ${data.unknownCount} 条未注明咳嗽次数`;
       exportButton.disabled = !data.rows.length;
       if (!data.rows.length) return setStatus('所选时间范围暂无记录。');
+      const scrollHint = root.createElement('p');
+      scrollHint.className = 'insights-scroll-hint';
+      scrollHint.textContent = '左右滑动图表可查看完整内容。';
+      charts.append(scrollHint);
       for (const kind of [3, 0, 1, 2, 4]) {
         const card = root.createElement('article');card.className = 'card insight-chart';
         const h = root.createElement('h3');h.textContent = titles[kind];

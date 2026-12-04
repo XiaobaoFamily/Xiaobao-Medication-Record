@@ -182,6 +182,12 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
     $(`${kind}-chart-empty`).classList.toggle('hidden', Boolean(points.length));
     renderDailyHealthChart(container, points, trends[kind].unit);
   }
+  function renderSelectedTrend() {
+    const kind = $('trend-kind').value;
+    if (Object.hasOwn(trends, kind)) renderTrend(kind);
+  }
+  $('trend-kind').addEventListener('change', renderSelectedTrend);
+  $('insights-tab').addEventListener('click', renderSelectedTrend);
   function render(kind) {
     const selected = filtered(kind);
     const count = Math.max(1, Math.ceil(selected.length / 10));

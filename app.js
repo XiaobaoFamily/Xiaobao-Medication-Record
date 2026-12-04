@@ -1,8 +1,8 @@
 import { foodTotals, displayNumber, kgToLbs } from "./health-data.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createInsightsUI } from "./insights.js?v=37";
+import { createInsightsUI } from "./insights.js?v=38";
 
-import { createHealthUI, selectHealthEntry } from "./health.js?v=37";
+import { createHealthUI, selectHealthEntry } from "./health.js?v=38";
 
 const config = window.APP_CONFIG ?? {};
 const configured =

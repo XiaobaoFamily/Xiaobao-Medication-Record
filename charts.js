@@ -228,6 +228,9 @@ export function renderDailyHealthChart(container, points, unit) {
     observer.observe(container);
     observers.set(container, observer);
   }
+  if (container.clientWidth && chart.getWidth() !== container.clientWidth) {
+    chart.resize({ width: container.clientWidth });
+  }
   const series = [];
   for (const [day, value] of points) {
     const timestamp = Date.parse(day);
@@ -243,7 +246,7 @@ export function renderDailyHealthChart(container, points, unit) {
     useUTC: true,
     animation: false,
     grid: { left: 60, right: 25, top: 32, bottom: 38 },
-    tooltip: { trigger: 'item', renderMode: 'richText', formatter: ({ value: [timestamp, value] }) =>
+    tooltip: { trigger: 'item', confine: true, renderMode: 'richText', formatter: ({ value: [timestamp, value] }) =>
       `${new Date(timestamp).toISOString().slice(0, 10)}\n${Number(value.toFixed(2))} ${unit}` },
     xAxis: { type: 'time', min: first, max: last, minInterval: 86_400_000, axisLabel: { hideOverlap: true } },
     yAxis: { type: 'value', name: unit, scale: true },
