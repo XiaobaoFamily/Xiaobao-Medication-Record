@@ -1,15 +1,15 @@
-const CACHE_NAME = "xiaobao-medication-v36";
+const CACHE_NAME = "xiaobao-medication-v37";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./styles.css?v=36",
-  "./app.js?v=36",
-  "./insights.js?v=36",
+  "./styles.css?v=37",
+  "./app.js?v=37",
+  "./insights.js?v=37",
   "./insights-data.js",
   "./charts.js",
   "./regimen-colors.js",
   "./vendor/echarts/echarts.esm.min.js",
-  "./health.js?v=36",
+  "./health.js?v=37",
   "./health-data.js",
   "./config.js",
   "./manifest.webmanifest",

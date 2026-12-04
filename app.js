@@ -1,7 +1,8 @@
+import { foodTotals, displayNumber, kgToLbs } from "./health-data.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createInsightsUI } from "./insights.js?v=36";
+import { createInsightsUI } from "./insights.js?v=37";
 
-import { createHealthUI, selectHealthEntry } from "./health.js?v=36";
+import { createHealthUI, selectHealthEntry } from "./health.js?v=37";
 
 const config = window.APP_CONFIG ?? {};
 const configured =
@@ -117,6 +118,9 @@ const PREDNISOLONE_NAME = "Prednisolone";
 const NEW_MEDICINE_VALUE = "__new__";
 
 const typeMeta = {
+  breathing: { label: "呼吸", icon: "息", className: "breathing" },
+  weight: { label: "体重", icon: "重", className: "weight" },
+  food: { label: "食物", icon: "食", className: "food" },
   supplement: { label: "补剂", icon: "补", className: "supplement" },
   inhaled: { label: "吸入药", icon: "吸", className: "inhaled" },
   oral: { label: "口服药", icon: "服", className: "oral" },
@@ -510,7 +514,7 @@ if (!configured) {
     document.querySelector(`input[name="type"][value="${kind}"]`).checked = true;
     applyTypeDefaults(kind);
     setActiveTab("record");
-  });
+  }, renderRecordsPage);
   let allRecords = [];
   let medications = [];
   let medicalHistory = [];
@@ -1115,7 +1119,10 @@ if (!configured) {
 
   function filteredRecords() {
     const type = elements.recordFilter.value;
-    return type === "all" ? allRecords : allRecords.filter((row) => row.type === type);
+    const healthRecords = healthUI.getRows().map(row => ({ ...row, type: row.kind }));
+    return [...allRecords, ...healthRecords]
+      .filter(row => type === "all" || row.type === type)
+      .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at) || b.id.localeCompare(a.id));
   }
 
   function renderRecordsPage() {
@@ -1166,7 +1173,13 @@ if (!configured) {
       }).format(eventDate);
 
       const occurrence = occurrenceById.get(row.id);
-      if (row.type === "supplement") {
+      if (row.type === "breathing") {
+        dose.textContent = `${displayNumber(Number(row.value))} 次／分钟`;
+      } else if (row.type === "weight") {
+        dose.textContent = `${displayNumber(Number(row.value))} kg / ${displayNumber(kgToLbs(row.value))} lbs`;
+      } else if (row.type === "food") {
+        dose.textContent = `${displayNumber(foodTotals(row.foods).calories)} 卡 · ${row.foods.map(food => `${food.name} ${displayNumber(food.quantity)} ${food.unit}`).join("、")}`;
+      } else if (row.type === "supplement") {
         title.textContent = `补剂 · ${row.medicine || "未记录名称"} · ${row.supplement_action === "start" ? "开始" : "结束"}`;
         dose.textContent = `剂量：${row.dose_amount} ${row.dose_unit} · 频率：${row.frequency || "未记录"}`;
       } else if (row.type === "behavior") {
@@ -1191,12 +1204,20 @@ if (!configured) {
       deleteButton.addEventListener("click", async () => {
         if (!window.confirm("确定删除这条记录吗？")) return;
         deleteButton.disabled = true;
-        const { error } = await supabase.from("medication_records").delete().eq("id", row.id);
-        if (error) {
-          setMessage(elements.formMessage, `删除失败：${error.message}`, true);
+        const status = $("#dashboard-message");
+        setMessage(status, "");
+        try {
+          if (row.kind) {
+            await healthUI.deleteHealthRecord(row);
+          } else {
+            const { error } = await supabase.from("medication_records").delete().eq("id", row.id);
+            if (error) throw error;
+            await loadRecords();
+          }
+        } catch (error) {
+          setMessage(status, `删除失败：${error.message}`, true);
+        } finally {
           deleteButton.disabled = false;
-        } else {
-          await loadRecords();
         }
       });
 
@@ -1432,7 +1453,10 @@ if (!configured) {
     setMessage(elements.medicalEditMessage, "");
   });
 
-  elements.refresh.addEventListener("click", loadRecords);
+  elements.refresh.addEventListener("click", () => {
+    setMessage($("#dashboard-message"), "");
+    return Promise.all([loadRecords(), healthUI.load()]);
+  });
   elements.medicationsRefresh.addEventListener("click", loadMedications);
   elements.medicalRefresh.addEventListener("click", loadMedicalHistory);
   elements.medicalMonthFilter.addEventListener("change", () => {

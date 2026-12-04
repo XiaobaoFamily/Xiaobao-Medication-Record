@@ -81,7 +81,7 @@ export function selectHealthEntry(type) {
   }
 }
 
-export function createHealthUI(client, openRecord) {
+export function createHealthUI(client, openRecord, onRowsChanged) {
   let session = null;
   let generation = 0;
   let rows = [];
@@ -223,14 +223,7 @@ export function createHealthUI(client, openRecord) {
         if (!session || !window.confirm('确定删除这条记录？')) return;
         const version = generation; del.disabled = true;
         try {
-          const { data, error } = await client.from('health_records').delete().eq('id', row.id).select('id');
-          if (version !== generation) return;
-          if (error) throw error;
-          if (!data?.length) throw new Error('记录已不存在，请刷新。');
-          loadingVersion++;
-          rows = rows.filter(r => r.id !== row.id);
-          if (editing[kind] === row.id) clearEditor(kind);
-          render(kind); renderTrend(kind); message(kind, '已删除记录');
+          if (await deleteHealthRecord(row)) message(kind, '已删除记录');
         } catch (error) { if (version === generation) message(kind, errorText(error), true); }
         finally { del.disabled = false; }
       };
@@ -238,6 +231,21 @@ export function createHealthUI(client, openRecord) {
     }
     $(`${kind}-page`).textContent = `第 ${pages[kind]} / ${count} 页`;
     $(`${kind}-prev`).disabled = pages[kind] === 1; $(`${kind}-next`).disabled = pages[kind] === count;
+  }
+  async function deleteHealthRecord({ id, kind }) {
+    if (!session) return false;
+    const version = generation;
+    const { data, error } = await client.from('health_records').delete().eq('id', id).select('id');
+    if (version !== generation) return false;
+    if (error) throw error;
+    if (!data?.length) throw new Error('记录已不存在，请刷新。');
+    loadingVersion++;
+    rows = rows.filter(row => row.id !== id);
+    if (editing[kind] === id) clearEditor(kind);
+    render(kind);
+    renderTrend(kind);
+    onRowsChanged();
+    return true;
   }
   async function load() {
     if (!session) return;
@@ -258,6 +266,7 @@ export function createHealthUI(client, openRecord) {
       updateDraftRates();
       if (!$('food-rates').contains(document.activeElement)) renderFoodRates();
       rows = next; ready = true;
+      onRowsChanged();
       for (const kind of Object.keys(titles)) { render(kind); renderTrend(kind); message(kind, '已同步'); }
     } catch (error) { if (version === generation && request === loadingVersion) for (const kind of Object.keys(titles)) message(kind, errorText(error), true); }
   }
@@ -299,7 +308,7 @@ export function createHealthUI(client, openRecord) {
         rows = rows.filter(r => r.id !== data.id).concat(data).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at) || b.id.localeCompare(a.id));
         if (kind === 'food') $('food-day').value = foodDay(data.occurred_at);
         pages[kind] = 1; clearEditor(kind);
-        if (complete) { render(kind); renderTrend(kind); } else await load();
+        if (complete) { render(kind); renderTrend(kind); onRowsChanged(); } else await load();
         message(kind, complete || ready ? '已保存并同步记录' : '记录已保存，但历史同步失败，请刷新后核对每日合计。', !ready);
       } catch (error) { if (version === generation) message(kind, errorText(error), true); }
       finally { button.disabled = false; }
@@ -337,7 +346,7 @@ export function createHealthUI(client, openRecord) {
   $('weight-lbs').oninput = () => {
     const value = Number($('weight-lbs').value); $('weight-kg').value = value > 0 && Number.isFinite(value) ? Number(lbsToKg(value).toFixed(6)) : '';
   };
-  return { load, setSession(next) {
+  return { load, getRows: () => rows, deleteHealthRecord, setSession(next) {
     if (session?.user.id === next?.user.id) { session = next; return; }
     session = next; generation++; rows = []; defaults = foodEntryDefaults(); ready = false; defaultsLoaded = false;
     for (const kind of Object.keys(titles)) { pages[kind] = 1; clearEditor(kind); render(kind); renderTrend(kind); message(kind, ''); }

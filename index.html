@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="./styles.css?v=36" />
+    <link rel="stylesheet" href="./styles.css?v=37" />
     <title>小宝大事记</title>
   </head>
   <body>
@@ -260,14 +260,17 @@
                 <option value="all">全部类型</option>
                 <option value="inhaled">吸入药</option>
                 <option value="oral">口服药</option>
-                <option value="supplement">补剂</option>
                 <option value="behavior">小宝行为</option>
                 <option value="brushing">刷牙</option>
                 <option value="elimination">排泄</option>
+                <option value="breathing">呼吸</option>
+                <option value="weight">体重</option>
+                <option value="food">食物</option>
               </select>
               <button id="refresh" class="text-button" type="button">刷新</button>
             </div>
           </div>
+          <p id="dashboard-message" class="form-message" role="status"></p>
           <div id="records" class="records" aria-live="polite"></div>
           <p id="empty-state" class="empty hidden">还没有记录。保存第一条事件后，它会出现在这里。</p>
           <nav id="pagination" class="pagination hidden" aria-label="最近记录分页">
@@ -494,6 +497,6 @@
     </template>
 
     <script src="./config.js"></script>
-    <script type="module" src="./app.js?v=36"></script>
+    <script type="module" src="./app.js?v=37"></script>
   </body>
 </html>
