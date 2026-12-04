@@ -1,4 +1,4 @@
-import { DEFAULT_FOODS, kgToLbs, lbsToKg, displayNumber as fmt, validateFoods, foodTotals, foodDay, dailyHealthTrend } from './health-data.js';
+import { kgToLbs, lbsToKg, displayNumber as fmt, validateFoods, foodTotals, foodDay, dailyHealthTrend, foodEntryDefaults } from './health-data.js';
 
 const $ = id => document.getElementById(id);
 import { renderDailyHealthChart } from './charts.js';
@@ -11,7 +11,6 @@ const trends = {
 };
 const localTime = (date = new Date()) => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const timeLabel = value => new Intl.DateTimeFormat('zh-CN', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
-const clone = value => structuredClone(value);
 const message = (kind, text, error = false) => {
   for (const id of [`${kind}-message`, `${kind}-history-message`]) {
     const target = $(id);
@@ -26,7 +25,7 @@ $('health-panels').innerHTML = Object.entries(titles).map(([kind, title]) => `
     <div id="${kind}-entry" class="health-entry hidden">
       <h2 id="${kind}-entry-title">记录${title}</h2>
       <form id="${kind}-form" class="stack">
-        <label><span>记录时间</span><input id="${kind}-time" type="datetime-local" required /></label>
+        <label id="${kind}-time-field"><span>记录时间</span><input id="${kind}-time" type="datetime-local" required /></label>
         ${kind === 'breathing' ? `
           <label><span>呼吸频率（次／分钟）</span><input id="breathing-value" type="number" min="0.1" step="any" inputmode="decimal" required /></label>
           <label><span>测量状态</span><select id="breathing-state"><option value="sleeping">睡眠中</option><option value="resting">安静休息</option><option value="active">活动后</option><option value="other">其他</option></select></label>
@@ -36,13 +35,18 @@ $('health-panels').innerHTML = Object.entries(titles).map(([kind, title]) => `
             <label><span>快速换算（lbs）</span><input id="weight-lbs" type="number" min="0.001" step="any" inputmode="decimal" /></label>
           </div><p class="muted">输入 kg 或 lbs 自动换算，记录统一保存为 kg。</p>
         ` : `
-          <p class="muted">每份热量 ÷ 每份数量 × 食用量，自动计算本次总热量。湿粮按袋、猫条按根；克重汇总只包含按克计量或已填写克重的食物。</p>
-          <div id="food-items" class="food-items"></div>
-          <div class="health-actions"><button id="food-add" class="secondary" type="button">添加食物</button><button id="food-defaults" class="secondary" type="button">存为默认食物和用量</button><button id="food-reset" class="text-button" type="button">使用已存默认值</button></div>
+          <label><span>食物分类</span>
+            <select id="food-mode"><option value="staple">主食</option><option value="snack">零食</option><option value="settings">热量设置</option></select>
+          </label>
+          <div id="food-items" class="food-lines"></div>
           <p id="food-preview" class="food-total" aria-live="polite"></p>
+          <div id="food-settings" class="stack hidden">
+            <div id="food-rates" class="food-lines"></div>
+            <button id="food-defaults" class="primary" type="button">保存热量设置</button>
+          </div>
         `}
-        <label><span>备注（可选）</span><textarea id="${kind}-note" rows="2"></textarea></label>
-        <div class="health-actions"><button id="${kind}-save" class="primary" type="submit">保存记录</button><button id="${kind}-cancel" class="secondary hidden" type="button">取消编辑</button></div>
+        <label id="${kind}-note-field"><span>备注（可选）</span><textarea id="${kind}-note" rows="2"></textarea></label>
+        <div id="${kind}-actions" class="health-actions"><button id="${kind}-save" class="primary" type="submit">保存记录</button><button id="${kind}-cancel" class="secondary hidden" type="button">取消编辑</button></div>
       </form>
       <p id="${kind}-message" class="form-message" role="status"></p>
     </div>
@@ -81,74 +85,94 @@ export function createHealthUI(client, openRecord) {
   let session = null;
   let generation = 0;
   let rows = [];
-  let defaults = clone(DEFAULT_FOODS);
-  let foodsDirty = false;
+  let defaults = foodEntryDefaults();
+  let foodDraft = [];
   let defaultsLoaded = false;
   let ready = false;
   let loadingVersion = 0;
   const editing = {};
+  const foodMode = $('food-mode');
+  const category = food => ['干粮', '湿粮'].includes(food.name) ? 'staple' : 'snack';
   const pages = { breathing: 1, weight: 1, food: 1 };
   const states = { sleeping: '睡眠中', resting: '安静休息', active: '活动后', other: '其他' };
   const errorText = error => /health_records|health_settings|schema cache|PGRST20[45]|42P01/i.test(error.message ?? error.code ?? '')
     ? '新功能的数据表尚未就绪，请先在 Supabase 运行 supabase/add_health_tracking.sql，然后刷新。'
     : `操作失败：${error.message ?? '请检查网络后重试。'}`;
   function clearEditor(kind) {
+    const keepCategory = kind === 'food' && !editing.food && foodMode.value === 'snack';
     delete editing[kind];
     $(`${kind}-form`).reset();
     $(`${kind}-time`).value = localTime();
     $(`${kind}-save`).textContent = '保存记录';
     $(`${kind}-cancel`).classList.add('hidden');
-    if (kind === 'food') { foodsDirty = false; renderFoods(defaults); }
+    if (kind === 'food') {
+      foodMode.value = keepCategory ? 'snack' : 'staple';
+      renderFoodDraft(defaults);
+      renderFoodRates();
+    }
   }
   function readFoods() {
-    return validateFoods([...$('food-items').children].map(card => {
-      const val = name => card.querySelector(`[data-field="${name}"]`).value;
-      const num = name => val(name).trim() === '' ? NaN : Number(val(name));
-      return { name: val('name').trim(), unit: val('unit').trim(), base: num('base'), calories: num('calories'),
-        quantity: num('quantity'), trackGrams: card.dataset.trackGrams !== 'false',
-        grams: card.dataset.trackGrams === 'false' || val('grams') === '' ? null : num('grams') };
-    }));
+    return foodDraft.flatMap(({ food, input }) => input.disabled ? [] : [
+      { ...food, quantity: input.value === '' ? 0 : input.valueAsNumber },
+    ]);
   }
   function totalsLabel(foods) {
-    const total = foodTotals(foods);
-    return `${fmt(total.calories)} 卡 · 已知克重 ${fmt(total.grams)} 克${total.unknownGrams ? '（部分食物未填克重）' : ''}`;
+    return `${fmt(foodTotals(foods).calories)} 卡`;
   }
   function preview() {
     try {
-      const foods = readFoods();
-      $('food-preview').textContent = `本次：${totalsLabel(foods)}`;
-      [...$('food-items').children].forEach((card, i) => {
-        card.querySelector('output').textContent = `${fmt(foods[i].quantity / foods[i].base * foods[i].calories)} 卡`;
-      });
-    } catch (error) { $('food-preview').textContent = error.message; }
-  }
-  function renderFoods(foods) {
-    $('food-items').replaceChildren();
-    for (const food of foods) {
-      const card = document.createElement('fieldset');
-      card.className = 'food-item';
-      card.dataset.trackGrams = String(food.trackGrams !== false);
-      const legend = document.createElement('legend');
-      legend.textContent = food.name || '自定义食物';
-      card.append(legend);
-      const fields = [['name', '食物名称', 'text'], ['unit', '单位（颗／根／袋／克）', 'text'],
-        ['base', '每份数量', 'number'], ['calories', '每份热量（卡）', 'number'],
-        ...(food.trackGrams === false ? [] : [['grams', '每份克重（可选）', 'number']]), ['quantity', '食用量', 'number']];
-      for (const [key, labelText, type] of fields) {
-        const label = document.createElement('label');
-        const span = document.createElement('span'); span.textContent = labelText;
-        const input = document.createElement('input');
-        input.type = type; input.dataset.field = key; input.value = food[key] ?? '';
-        input.required = key !== 'grams';
-        if (type === 'number') { input.min = ['base', 'grams'].includes(key) ? '0.000001' : '0'; input.step = 'any'; input.inputMode = 'decimal'; }
-        label.append(span, input); card.append(label);
-      }
-      const output = document.createElement('output'); output.className = 'food-subtotal';
-      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'text-button'; remove.textContent = '移除';
-      remove.addEventListener('click', () => { card.remove(); foodsDirty = true; preview(); });
-      card.append(output, remove); $('food-items').append(card);
+      $('food-preview').textContent = `本次热量：${totalsLabel(readFoods())}`;
+    } catch {
+      $('food-preview').textContent = '请输入有效的食用量。';
     }
-    preview();
+  }
+  function foodLine(food, value, field) {
+    const label = document.createElement('label');
+    label.className = 'food-line';
+    const name = document.createElement('span');
+    name.textContent = food.name;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0';
+    input.step = 'any';
+    input.inputMode = 'decimal';
+    input.value = value;
+    input.setAttribute('aria-label', `${food.name}${field}`);
+    label.append(name, input);
+    return { food, label, input };
+  }
+  function updateFoodMode() {
+    const settings = !editing.food && foodMode.value === 'settings';
+    foodMode.closest('label').classList.toggle('hidden', Boolean(editing.food));
+    $('food-settings').classList.toggle('hidden', !settings);
+    for (const id of ['food-time-field', 'food-note-field', 'food-actions', 'food-items', 'food-preview']) {
+      $(id).classList.toggle('hidden', settings);
+    }
+    $('food-time').disabled = settings;
+    $('food-rates').querySelectorAll('input').forEach(input => { input.disabled = !settings; });
+    for (const { food, label, input } of foodDraft) {
+      const visible = !settings && (editing.food || category(food) === foodMode.value);
+      label.classList.toggle('hidden', !visible);
+      input.disabled = !visible;
+    }
+    if (!settings) preview();
+  }
+  function renderFoodDraft(foods) {
+    foodDraft = foods.map(food => foodLine(food, food.quantity || '', '食用量'));
+    $('food-items').replaceChildren(...foodDraft.map(({ label }) => label));
+    updateFoodMode();
+  }
+  function updateDraftRates() {
+    if (editing.food) return;
+    for (const entry of foodDraft) {
+      entry.food = defaults.find(food => food.name === entry.food.name) ?? entry.food;
+    }
+    if (foodMode.value !== 'settings') preview();
+  }
+  function renderFoodRates() {
+    const lines = defaults.map(food => foodLine(food, food.calories, '每单位热量'));
+    for (const { input } of lines) input.disabled = foodMode.value !== 'settings' || Boolean(editing.food);
+    $('food-rates').replaceChildren(...lines.map(({ label }) => label));
   }
   function filtered(kind) { return rows.filter(row => row.kind === kind && (kind !== 'food' || foodDay(row.occurred_at) === $('food-day').value)); }
   function renderTrend(kind) {
@@ -187,7 +211,7 @@ export function createHealthUI(client, openRecord) {
         openRecord(kind);
         editing[kind] = row.id;
         $(`${kind}-time`).value = localTime(new Date(row.occurred_at)); $(`${kind}-note`).value = row.note ?? '';
-        if (kind === 'food') { foodsDirty = true; renderFoods(row.foods); }
+        if (kind === 'food') renderFoodDraft(row.foods);
         else if (kind === 'weight') { $('weight-kg').value = row.value; $('weight-lbs').value = fmt(kgToLbs(row.value)); }
         else { $('breathing-value').value = row.value; $('breathing-state').value = row.state ?? 'other'; }
         $(`${kind}-save`).textContent = '保存修改'; $(`${kind}-cancel`).classList.remove('hidden');
@@ -229,9 +253,10 @@ export function createHealthUI(client, openRecord) {
       const { data: settings, error } = await client.from('health_settings').select('foods').eq('id', 'food_defaults').maybeSingle();
       if (error) throw error;
       if (version !== generation || request !== loadingVersion) return;
-      if (settings) defaults = validateFoods(settings.foods);
+      defaults = foodEntryDefaults(settings?.foods);
       defaultsLoaded = true;
-      if (!foodsDirty && !editing.food) renderFoods(defaults);
+      updateDraftRates();
+      if (!$('food-rates').contains(document.activeElement)) renderFoodRates();
       rows = next; ready = true;
       for (const kind of Object.keys(titles)) { render(kind); renderTrend(kind); message(kind, '已同步'); }
     } catch (error) { if (version === generation && request === loadingVersion) for (const kind of Object.keys(titles)) message(kind, errorText(error), true); }
@@ -253,7 +278,9 @@ export function createHealthUI(client, openRecord) {
         const payload = { kind, occurred_at: occurredAt.toISOString(), note: $(`${kind}-note`).value.trim() || null,
           value: null, state: null, foods: null };
         if (kind === 'food') {
-          payload.foods = readFoods().filter(f => f.quantity > 0);
+          if (!editing.food && foodMode.value === 'settings') return;
+          if (!editing.food && !defaultsLoaded) throw new Error('请先同步热量设置，再保存食物记录。');
+          payload.foods = validateFoods(readFoods()).filter(f => f.quantity > 0);
           if (!payload.foods.length) throw new Error('请至少填写一种食物的食用量。');
         } else {
           payload.value = Number($(kind === 'weight' ? 'weight-kg' : 'breathing-value').value);
@@ -280,23 +307,27 @@ export function createHealthUI(client, openRecord) {
   }
   $('food-day').value = foodDay();
   $('food-day').onchange = () => { pages.food = 1; render('food'); };
-  $('food-items').oninput = () => { foodsDirty = true; preview(); };
-  $('food-add').onclick = () => {
-    try { const foods = readFoods(); foods.push({ name: '', unit: '克', base: 1, calories: 0, grams: 1, quantity: 0 }); renderFoods(foods); foodsDirty = true; }
-    catch (error) { message('food', error.message, true); }
+  $('food-items').oninput = preview;
+  foodMode.onchange = () => {
+    updateFoodMode();
+    message('food', '');
   };
-  $('food-reset').onclick = () => { renderFoods(defaults); foodsDirty = false; };
   $('food-defaults').onclick = async () => {
     if (!session) return;
     if (!defaultsLoaded) { message('food', '请先刷新并成功读取现有默认值。', true); return; }
     const version = generation; $('food-defaults').disabled = true;
     try {
-      const foods = readFoods();
+      const inputs = [...$('food-rates').querySelectorAll('input')];
+      const foods = validateFoods(defaults.map((food, index) => ({
+        ...food,
+        calories: inputs[index].valueAsNumber,
+      })));
       const { error } = await client.from('health_settings').upsert({ id: 'food_defaults', foods });
       if (version !== generation) return;
       if (error) throw error;
-      loadingVersion++;
-      defaults = clone(foods); foodsDirty = false; message('food', '默认食物、热量和用量已保存，两位照护者共享。历史记录保持原来的热量。');
+      defaults = foods;
+      updateDraftRates();
+      message('food', '热量设置已保存，两位照护者共享。');
     } catch (error) { if (version === generation) message('food', errorText(error), true); }
     finally { $('food-defaults').disabled = false; }
   };
@@ -308,7 +339,7 @@ export function createHealthUI(client, openRecord) {
   };
   return { load, setSession(next) {
     if (session?.user.id === next?.user.id) { session = next; return; }
-    session = next; generation++; rows = []; defaults = clone(DEFAULT_FOODS); ready = false; defaultsLoaded = false; foodsDirty = false;
+    session = next; generation++; rows = []; defaults = foodEntryDefaults(); ready = false; defaultsLoaded = false;
     for (const kind of Object.keys(titles)) { pages[kind] = 1; clearEditor(kind); render(kind); renderTrend(kind); message(kind, ''); }
   } };
 }

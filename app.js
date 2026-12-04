@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createInsightsUI } from "./insights.js?v=35";
+import { createInsightsUI } from "./insights.js?v=36";
 
-import { createHealthUI, selectHealthEntry } from "./health.js?v=35";
+import { createHealthUI, selectHealthEntry } from "./health.js?v=36";
 
 const config = window.APP_CONFIG ?? {};
 const configured =

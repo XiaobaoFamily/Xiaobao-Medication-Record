@@ -59,3 +59,13 @@ export function dailyHealthTrend(rows, kind) {
     return [day, kind === 'food' ? total : total / count];
   });
 }
+
+// Older settings store calories per serving. New entries use calories per fixed unit.
+export function foodEntryDefaults(saved = DEFAULT_FOODS) {
+  return DEFAULT_FOODS.map(food => {
+    const previous = saved.find(entry => entry.name === food.name && entry.unit === food.unit) ?? food;
+    const calories = previous.base === 3 && previous.calories === 5 && food.name === '大冻干'
+      ? 1.67 : previous.calories / previous.base;
+    return { ...food, base: 1, calories, grams: food.grams === null ? null : food.grams / food.base };
+  });
+}

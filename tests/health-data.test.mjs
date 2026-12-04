@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../health-data.js', import.meta.url), 'utf8');
-const { DEFAULT_FOODS, kgToLbs, lbsToKg, foodTotals, validateFoods, chicagoDay, foodDay, dailyHealthTrend } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const { DEFAULT_FOODS, kgToLbs, lbsToKg, foodTotals, validateFoods, chicagoDay, foodDay, dailyHealthTrend, foodEntryDefaults } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const close = (actual, expected) => assert(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
 close(foodTotals(DEFAULT_FOODS).calories, 181.5);
 assert.deepEqual(foodTotals(DEFAULT_FOODS), { calories: 181.5, grams: 15, unknownGrams: false });
@@ -50,6 +50,15 @@ const rows = [
 assert.deepEqual(dailyHealthTrend(rows, 'breathing'), [['2026-12-04', 28], ['2026-12-06', 29]]);
 assert.deepEqual(dailyHealthTrend(rows, 'weight'), [['2026-12-04', 4.25]]);
 assert.deepEqual(dailyHealthTrend(rows, 'food'), [['2026-12-04', 363], ['2026-12-05', 181.5]]);
+const entryDefaults = foodEntryDefaults();
+assert.deepEqual(entryDefaults.map(food => [food.base, food.calories, food.quantity]), [
+  [1, 1.67, 0], [1, 1, 0], [1, 15, 0], [1, 80, 1.5], [1, 4.1, 15],
+]);
+const oldSettings = structuredClone(DEFAULT_FOODS);
+oldSettings[0].calories = 6;
+oldSettings[3].quantity = 3;
+assert.equal(foodEntryDefaults(oldSettings)[0].calories, 2);
+assert.equal(foodEntryDefaults(oldSettings)[3].quantity, 1.5);
 const sql = await readFile(new URL('../supabase/add_health_tracking.sql', import.meta.url), 'utf8');
 const seeded = JSON.parse(sql.match(/values \('food_defaults', '(\[[\s\S]*?\])'::jsonb/)[1]);
 assert.deepEqual(seeded, DEFAULT_FOODS, 'Database and UI defaults agree');

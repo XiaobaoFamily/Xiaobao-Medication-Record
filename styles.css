@@ -281,12 +281,6 @@ code { padding: 2px 6px; border-radius: 5px; background: var(--soft); }
 .health-trend { height: 300px; margin-top: 12px; }
 .health-entry .form-grid { margin: 0; }
 .health-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.food-items { display: grid; gap: 16px; }
-.food-item { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: 16px; }
-.food-item legend { padding: 0 6px; margin-bottom: 0; }
-.food-item label { min-width: 0; }
-.food-item input { padding: 0 10px; }
-.food-subtotal { align-self: center; color: var(--accent); font-weight: 800; }
 .food-total { margin: 10px 0; padding: 14px; border-radius: 12px; background: var(--soft); color: var(--accent); font-weight: 750; line-height: 1.6; }
 .health-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--line); }
 .health-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
@@ -294,7 +288,6 @@ code { padding: 2px 6px; border-radius: 5px; background: var(--soft); }
 .health-row p { white-space: pre-wrap; margin: 8px 0 0; font-size: 14px; line-height: 1.6; }
 .health-row .health-actions { flex-shrink: 0; }
 @media (max-width: 520px) {
-  .food-item { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; }
   .health-history > .section-heading { flex-wrap: wrap; }
   .health-row { flex-direction: column; gap: 5px; }
   .health-actions .secondary { padding: 0 12px; font-size: 13px; }
@@ -302,3 +295,6 @@ code { padding: 2px 6px; border-radius: 5px; background: var(--soft); }
 
 .health-entry { margin-top: 20px; }
 .health-history > .health-actions { margin-bottom: 18px; }
+.food-lines { display: grid; gap: 10px; }
+.food-line { display: grid; grid-template-columns: 1fr minmax(90px, 40%); align-items: center; gap: 12px; }
+.food-line > span:first-child { margin: 0; }
