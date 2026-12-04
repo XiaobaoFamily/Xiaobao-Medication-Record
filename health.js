@@ -1,7 +1,14 @@
-import { DEFAULT_FOODS, kgToLbs, lbsToKg, displayNumber as fmt, validateFoods, foodTotals, chicagoDay } from './health-data.js';
+import { DEFAULT_FOODS, kgToLbs, lbsToKg, displayNumber as fmt, validateFoods, foodTotals, foodDay, dailyHealthTrend } from './health-data.js';
 
 const $ = id => document.getElementById(id);
+import { renderDailyHealthChart } from './charts.js';
+
 const titles = { breathing: '呼吸', weight: '体重', food: '食物' };
+const trends = {
+  breathing: { label: '每日平均呼吸频率', unit: '次／分钟' },
+  weight: { label: '每日平均体重', unit: 'kg' },
+  food: { label: '每日总热量', unit: '卡' },
+};
 const localTime = (date = new Date()) => new Date(date - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const timeLabel = value => new Intl.DateTimeFormat('zh-CN', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 const clone = value => structuredClone(value);
@@ -15,7 +22,7 @@ const message = (kind, text, error = false) => {
 
 // Build panels during module evaluation, before the app restores its selected tab.
 $('health-panels').innerHTML = Object.entries(titles).map(([kind, title]) => `
-  <section class="health-panel hidden" data-tab-panel="${kind}" aria-labelledby="${kind}-title">
+  <section class="health-panel hidden" data-trend-panel="${kind}" aria-labelledby="${kind}-trend-title">
     <div id="${kind}-entry" class="health-entry hidden">
       <h2 id="${kind}-entry-title">记录${title}</h2>
       <form id="${kind}-form" class="stack">
@@ -38,6 +45,12 @@ $('health-panels').innerHTML = Object.entries(titles).map(([kind, title]) => `
         <div class="health-actions"><button id="${kind}-save" class="primary" type="submit">保存记录</button><button id="${kind}-cancel" class="secondary hidden" type="button">取消编辑</button></div>
       </form>
       <p id="${kind}-message" class="form-message" role="status"></p>
+    </div>
+    <div class="card">
+      <h2 id="${kind}-trend-title">${trends[kind].label}</h2>
+      ${kind === 'food' ? '<p class="muted">按芝加哥时间计算，早上 6 点前的饮食计入前一天。</p>' : ''}
+      <div id="${kind}-chart" class="health-trend hidden" role="img" aria-labelledby="${kind}-trend-title"></div>
+      <p id="${kind}-chart-empty" class="empty">暂无趋势记录</p>
     </div>
     <div class="card health-history">
       <div class="health-actions"><button id="${kind}-new" class="secondary" type="button">记录${title}</button><button id="${kind}-refresh" class="text-button" type="button">刷新</button></div>
@@ -137,7 +150,14 @@ export function createHealthUI(client, openRecord) {
     }
     preview();
   }
-  function filtered(kind) { return rows.filter(row => row.kind === kind && (kind !== 'food' || chicagoDay(row.occurred_at) === $('food-day').value)); }
+  function filtered(kind) { return rows.filter(row => row.kind === kind && (kind !== 'food' || foodDay(row.occurred_at) === $('food-day').value)); }
+  function renderTrend(kind) {
+    const points = dailyHealthTrend(rows, kind);
+    const container = $(`${kind}-chart`);
+    container.classList.toggle('hidden', !points.length);
+    $(`${kind}-chart-empty`).classList.toggle('hidden', Boolean(points.length));
+    renderDailyHealthChart(container, points, trends[kind].unit);
+  }
   function render(kind) {
     const selected = filtered(kind);
     const count = Math.max(1, Math.ceil(selected.length / 10));
@@ -146,7 +166,7 @@ export function createHealthUI(client, openRecord) {
     if (!selected.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = '暂无记录'; list.append(p); }
     if (kind === 'food') {
       const allFoods = selected.flatMap(row => row.foods);
-      $(`${kind}-summary`).textContent = selected.length ? `${$('food-day').value}：${totalsLabel(allFoods)}` : '';
+      $(`${kind}-summary`).textContent = selected.length ? `${$('food-day').value}：${fmt(foodTotals(allFoods).calories)} 卡` : '';
     } else {
       const latest = selected[0];
       $(`${kind}-summary`).textContent = latest ? `最近一次：${kind === 'weight' ? `${fmt(latest.value)} kg / ${fmt(kgToLbs(latest.value))} lbs` : `${fmt(latest.value)} 次／分钟`}` : '';
@@ -186,7 +206,7 @@ export function createHealthUI(client, openRecord) {
           loadingVersion++;
           rows = rows.filter(r => r.id !== row.id);
           if (editing[kind] === row.id) clearEditor(kind);
-          render(kind); message(kind, '已删除记录');
+          render(kind); renderTrend(kind); message(kind, '已删除记录');
         } catch (error) { if (version === generation) message(kind, errorText(error), true); }
         finally { del.disabled = false; }
       };
@@ -213,7 +233,7 @@ export function createHealthUI(client, openRecord) {
       defaultsLoaded = true;
       if (!foodsDirty && !editing.food) renderFoods(defaults);
       rows = next; ready = true;
-      for (const kind of Object.keys(titles)) { render(kind); message(kind, '已同步'); }
+      for (const kind of Object.keys(titles)) { render(kind); renderTrend(kind); message(kind, '已同步'); }
     } catch (error) { if (version === generation && request === loadingVersion) for (const kind of Object.keys(titles)) message(kind, errorText(error), true); }
   }
   for (const kind of Object.keys(titles)) {
@@ -250,15 +270,15 @@ export function createHealthUI(client, openRecord) {
         loadingVersion++;
         const complete = ready;
         rows = rows.filter(r => r.id !== data.id).concat(data).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at) || b.id.localeCompare(a.id));
-        if (kind === 'food') $('food-day').value = chicagoDay(data.occurred_at);
+        if (kind === 'food') $('food-day').value = foodDay(data.occurred_at);
         pages[kind] = 1; clearEditor(kind);
-        if (complete) render(kind); else await load();
+        if (complete) { render(kind); renderTrend(kind); } else await load();
         message(kind, complete || ready ? '已保存并同步记录' : '记录已保存，但历史同步失败，请刷新后核对每日合计。', !ready);
       } catch (error) { if (version === generation) message(kind, errorText(error), true); }
       finally { button.disabled = false; }
     };
   }
-  $('food-day').value = chicagoDay();
+  $('food-day').value = foodDay();
   $('food-day').onchange = () => { pages.food = 1; render('food'); };
   $('food-items').oninput = () => { foodsDirty = true; preview(); };
   $('food-add').onclick = () => {
@@ -289,6 +309,6 @@ export function createHealthUI(client, openRecord) {
   return { load, setSession(next) {
     if (session?.user.id === next?.user.id) { session = next; return; }
     session = next; generation++; rows = []; defaults = clone(DEFAULT_FOODS); ready = false; defaultsLoaded = false; foodsDirty = false;
-    for (const kind of Object.keys(titles)) { pages[kind] = 1; clearEditor(kind); render(kind); message(kind, ''); }
+    for (const kind of Object.keys(titles)) { pages[kind] = 1; clearEditor(kind); render(kind); renderTrend(kind); message(kind, ''); }
   } };
 }

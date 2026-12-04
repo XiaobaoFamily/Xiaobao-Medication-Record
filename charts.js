@@ -213,3 +213,40 @@ export function renderTimeChart(canvas, data) {
     }),
   });
 }
+
+export function renderDailyHealthChart(container, points, unit) {
+  let chart = echarts.getInstanceByDom(container);
+  if (!points.length) {
+    disposeChart(container);
+    return;
+  }
+  if (!chart) {
+    chart = echarts.init(container, null, { width: container.clientWidth || 520, height: 300 });
+    const observer = new ResizeObserver(() => {
+      if (container.clientWidth) chart.resize({ width: container.clientWidth });
+    });
+    observer.observe(container);
+    observers.set(container, observer);
+  }
+  const series = [];
+  for (const [day, value] of points) {
+    const timestamp = Date.parse(day);
+    const previous = series.at(-1)?.[0];
+    // A missing day is unknown, so leave a break instead of drawing through it.
+    if (timestamp - previous > 86_400_000) series.push([previous + 86_400_000, null]);
+    series.push([timestamp, value]);
+  }
+  let first = series[0][0];
+  let last = series.at(-1)[0];
+  if (first === last) { first -= 86_400_000; last += 86_400_000; }
+  chart.setOption({
+    useUTC: true,
+    animation: false,
+    grid: { left: 60, right: 25, top: 32, bottom: 38 },
+    tooltip: { trigger: 'item', renderMode: 'richText', formatter: ({ value: [timestamp, value] }) =>
+      `${new Date(timestamp).toISOString().slice(0, 10)}\n${Number(value.toFixed(2))} ${unit}` },
+    xAxis: { type: 'time', min: first, max: last, minInterval: 86_400_000, axisLabel: { hideOverlap: true } },
+    yAxis: { type: 'value', name: unit, scale: true },
+    series: [{ type: 'line', data: series, symbolSize: 8, itemStyle: { color: '#305f59' } }],
+  });
+}

@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createInsightsUI } from "./insights.js?v=34";
+import { createInsightsUI } from "./insights.js?v=35";
 
-import { createHealthUI, selectHealthEntry } from "./health.js?v=34";
+import { createHealthUI, selectHealthEntry } from "./health.js?v=35";
 
 const config = window.APP_CONFIG ?? {};
 const configured =
@@ -201,7 +201,11 @@ function show(element, visible) {
 }
 
 function setActiveTab(tab, scrollToTop = true) {
-  const activeTab = ["dashboard", "record", "medical", "insights", "breathing", "weight", "food"].includes(tab) ? tab : "record";
+  if (["breathing", "weight", "food"].includes(tab)) {
+    $("#trend-kind").value = tab;
+    tab = "insights";
+  }
+  const activeTab = ["dashboard", "record", "medical", "insights"].includes(tab) ? tab : "record";
   document.querySelectorAll("[data-tab-panel]").forEach((panel) => {
     show(panel, panel.dataset.tabPanel === activeTab);
   });
@@ -218,11 +222,6 @@ function setActiveTab(tab, scrollToTop = true) {
   elements.insightsTab.classList.toggle("active", activeTab === "insights");
   elements.insightsTab.setAttribute("aria-pressed", String(activeTab === "insights"));
 
-  for (const name of ["breathing", "weight", "food"]) {
-    const button = document.querySelector(`#${name}-tab`);
-    button.classList.toggle("active", activeTab === name);
-    button.setAttribute("aria-pressed", String(activeTab === name));
-  }
   try {
     localStorage.setItem(TAB_STORAGE_KEY, activeTab);
   } catch {
@@ -483,6 +482,15 @@ elements.timeMinus30.addEventListener("click", () => adjustOccurredAtMinutes(-30
 elements.timePlus30.addEventListener("click", () => adjustOccurredAtMinutes(30));
 applyTypeDefaults(selectedType());
 setActiveTab(initialTab(), false);
+const trendKind = $("#trend-kind");
+function showSelectedTrend() {
+  show($("#health-panels"), trendKind.value !== "cough");
+  document.querySelectorAll("[data-trend-panel]").forEach(panel => {
+    show(panel, panel.dataset.trendPanel === trendKind.value);
+  });
+}
+trendKind.addEventListener("change", showSelectedTrend);
+showSelectedTrend();
 setMedicalView("medications");
 const insightsUI = createInsightsUI();
 elements.dashboardTab.addEventListener("click", () => setActiveTab("dashboard"));
@@ -491,10 +499,6 @@ elements.medicalTab.addEventListener("click", () => setActiveTab("medical"));
 elements.insightsTab.addEventListener("click", () => setActiveTab("insights"));
 elements.medicationsViewTab.addEventListener("click", () => setMedicalView("medications"));
 elements.timelineViewTab.addEventListener("click", () => setMedicalView("timeline"));
-
-for (const name of ["breathing", "weight", "food"]) {
-  document.querySelector(`#${name}-tab`).addEventListener("click", () => setActiveTab(name));
-}
 
 if (!configured) {
   show(elements.setup, true);

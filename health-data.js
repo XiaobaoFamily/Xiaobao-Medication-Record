@@ -32,3 +32,30 @@ export function foodTotals(foods) {
 export function chicagoDay(date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(date));
 }
+
+const chicagoClock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', hourCycle: 'h23',
+});
+
+export function foodDay(date = new Date()) {
+  const parts = Object.fromEntries(chicagoClock.formatToParts(new Date(date)).map(({ type, value }) => [type, value]));
+  const day = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
+  return new Date(day - (Number(parts.hour) < 6 ? 86_400_000 : 0)).toISOString().slice(0, 10);
+}
+
+export function dailyHealthTrend(rows, kind) {
+  const days = new Map();
+  for (const row of rows) {
+    if (row.kind !== kind) continue;
+    const day = kind === 'food' ? foodDay(row.occurred_at) : chicagoDay(row.occurred_at);
+    const group = days.get(day) ?? { total: 0, count: 0 };
+    group.total += kind === 'food' ? foodTotals(row.foods).calories : Number(row.value);
+    group.count++;
+    days.set(day, group);
+  }
+  return [...days.keys()].sort().map(day => {
+    const { total, count } = days.get(day);
+    return [day, kind === 'food' ? total : total / count];
+  });
+}

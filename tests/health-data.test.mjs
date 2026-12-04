@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../health-data.js', import.meta.url), 'utf8');
-const { DEFAULT_FOODS, kgToLbs, lbsToKg, foodTotals, validateFoods, chicagoDay } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const { DEFAULT_FOODS, kgToLbs, lbsToKg, foodTotals, validateFoods, chicagoDay, foodDay, dailyHealthTrend } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const close = (actual, expected) => assert(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
 close(foodTotals(DEFAULT_FOODS).calories, 181.5);
 assert.deepEqual(foodTotals(DEFAULT_FOODS), { calories: 181.5, grams: 15, unknownGrams: false });
@@ -28,8 +28,28 @@ for (const [key, value] of [['base', 0], ['base', NaN], ['quantity', -1], ['calo
 assert.throws(() => validateFoods([]));
 const zero = DEFAULT_FOODS.map(f => ({ ...f, quantity: 0 }));
 assert.deepEqual(foodTotals(zero), { calories: 0, grams: 0, unknownGrams: false });
-const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-for (const kind of ['breathing', 'weight', 'food']) assert(index.includes(`id="${kind}-tab"`));
+// The 06:00 cutoff follows local wall time on both daylight saving transitions.
+for (const [before, after, previousDay, currentDay] of [
+  ['2026-12-04T11:59:59Z', '2026-12-04T12:00:00Z', '2026-12-03', '2026-12-04'],
+  ['2026-03-08T10:59:59Z', '2026-03-08T11:00:00Z', '2026-03-07', '2026-03-08'],
+  ['2026-11-01T11:59:59Z', '2026-11-01T12:00:00Z', '2026-10-31', '2026-11-01'],
+]) {
+  assert.equal(foodDay(before), previousDay);
+  assert.equal(foodDay(after), currentDay);
+}
+const rows = [
+  { kind: 'breathing', occurred_at: '2026-12-04T18:00Z', value: 32 },
+  { kind: 'breathing', occurred_at: '2026-12-05T01:00Z', value: 24 },
+  { kind: 'breathing', occurred_at: '2026-12-06T18:00Z', value: 29 },
+  { kind: 'weight', occurred_at: '2026-12-04T18:00Z', value: 4.5 },
+  { kind: 'weight', occurred_at: '2026-12-05T01:00Z', value: 4 },
+  { kind: 'food', occurred_at: '2026-12-05T11:59Z', foods: DEFAULT_FOODS },
+  { kind: 'food', occurred_at: '2026-12-04T12:00Z', foods: DEFAULT_FOODS },
+  { kind: 'food', occurred_at: '2026-12-05T12:00Z', foods: DEFAULT_FOODS },
+];
+assert.deepEqual(dailyHealthTrend(rows, 'breathing'), [['2026-12-04', 28], ['2026-12-06', 29]]);
+assert.deepEqual(dailyHealthTrend(rows, 'weight'), [['2026-12-04', 4.25]]);
+assert.deepEqual(dailyHealthTrend(rows, 'food'), [['2026-12-04', 363], ['2026-12-05', 181.5]]);
 const sql = await readFile(new URL('../supabase/add_health_tracking.sql', import.meta.url), 'utf8');
 const seeded = JSON.parse(sql.match(/values \('food_defaults', '(\[[\s\S]*?\])'::jsonb/)[1]);
 assert.deepEqual(seeded, DEFAULT_FOODS, 'Database and UI defaults agree');
