@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="./styles.css?v=39" />
+    <link rel="stylesheet" href="./styles.css?v=40" />
     <title>小宝大事记</title>
   </head>
   <body>
@@ -78,8 +78,9 @@
             </article>
             <article class="metric calorie-metric">
               <span>今日已摄入热量</span>
-              <strong id="today-calories" aria-live="polite">—</strong>
+              <strong id="today-calories" aria-live="polite">0</strong>
               <small>卡</small>
+              <small id="today-calories-status" class="metric-sync-status">饮食数据尚未同步</small>
             </article>
             <article class="metric">
               <span>吸入药</span>
@@ -504,6 +505,6 @@
     </template>
 
     <script src="./config.js"></script>
-    <script type="module" src="./app.js?v=39"></script>
+    <script type="module" src="./app.js?v=40"></script>
   </body>
 </html>

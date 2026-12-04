@@ -1,8 +1,8 @@
 import { foodTotals, displayNumber, kgToLbs, foodDay } from "./health-data.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createInsightsUI } from "./insights.js?v=39";
+import { createInsightsUI } from "./insights.js?v=40";
 
-import { createHealthUI, selectHealthEntry } from "./health.js?v=39";
+import { createHealthUI, selectHealthEntry } from "./health.js?v=40";
 
 const config = window.APP_CONFIG ?? {};
 const configured =
@@ -1123,8 +1123,10 @@ if (!configured) {
 
   function renderTodayCalories() {
     const total = $("#today-calories");
-    if (!healthUI.hasLoaded()) {
-      total.textContent = "—";
+    const loaded = healthUI.hasLoaded();
+    show($("#today-calories-status"), !loaded);
+    if (!loaded) {
+      total.textContent = "0";
       return;
     }
     const today = foodDay();
