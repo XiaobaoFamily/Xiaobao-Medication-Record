@@ -6,16 +6,18 @@ const localTime = (date = new Date()) => new Date(date - date.getTimezoneOffset(
 const timeLabel = value => new Intl.DateTimeFormat('zh-CN', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
 const clone = value => structuredClone(value);
 const message = (kind, text, error = false) => {
-  const target = $(`${kind}-message`);
-  target.textContent = text;
-  target.classList.toggle('error', error);
+  for (const id of [`${kind}-message`, `${kind}-history-message`]) {
+    const target = $(id);
+    target.textContent = text;
+    target.classList.toggle('error', error);
+  }
 };
 
 // Build panels during module evaluation, before the app restores its selected tab.
 $('health-panels').innerHTML = Object.entries(titles).map(([kind, title]) => `
   <section class="health-panel hidden" data-tab-panel="${kind}" aria-labelledby="${kind}-title">
-    <div class="card">
-      <div class="section-heading"><h2 id="${kind}-title">${title}记录</h2><button id="${kind}-refresh" class="text-button" type="button">刷新</button></div>
+    <div id="${kind}-entry" class="health-entry hidden">
+      <h2 id="${kind}-entry-title">记录${title}</h2>
       <form id="${kind}-form" class="stack">
         <label><span>记录时间</span><input id="${kind}-time" type="datetime-local" required /></label>
         ${kind === 'breathing' ? `
@@ -38,14 +40,31 @@ $('health-panels').innerHTML = Object.entries(titles).map(([kind, title]) => `
       <p id="${kind}-message" class="form-message" role="status"></p>
     </div>
     <div class="card health-history">
-      <div class="section-heading"><h2>${kind === 'food' ? '每日饮食' : '历史记录'}</h2>${kind === 'food' ? '<label><span>日期（芝加哥）</span><input id="food-day" type="date" required /></label>' : ''}</div>
+      <div class="health-actions"><button id="${kind}-new" class="secondary" type="button">记录${title}</button><button id="${kind}-refresh" class="text-button" type="button">刷新</button></div>
+      <div class="section-heading"><h2 id="${kind}-title">${kind === 'food' ? '每日饮食' : `${title}历史`}</h2>${kind === 'food' ? '<label><span>日期（芝加哥）</span><input id="food-day" type="date" required /></label>' : ''}</div>
+      <p id="${kind}-history-message" class="form-message" role="status"></p>
       <p id="${kind}-summary" class="food-total" aria-live="polite"></p>
       <div id="${kind}-history" class="records"></div>
       <nav id="${kind}-pages" class="pagination" aria-label="${title}记录分页"><button id="${kind}-prev" class="secondary" type="button">上一页</button><span id="${kind}-page"></span><button id="${kind}-next" class="secondary" type="button">下一页</button></nav>
     </div>
   </section>`).join('');
 
-export function createHealthUI(client) {
+for (const kind of Object.keys(titles)) {
+  $('health-entry-panels').append($(`${kind}-entry`));
+}
+
+export function selectHealthEntry(type) {
+  const isHealth = Object.hasOwn(titles, type);
+  $('legacy-record-fields').classList.toggle('hidden', isHealth);
+  $('legacy-record-fields').querySelectorAll('input, select, textarea, button').forEach(control => {
+    control.disabled = isHealth;
+  });
+  for (const kind of Object.keys(titles)) {
+    $(`${kind}-entry`).classList.toggle('hidden', kind !== type);
+  }
+}
+
+export function createHealthUI(client, openRecord) {
   let session = null;
   let generation = 0;
   let rows = [];
@@ -145,6 +164,7 @@ export function createHealthUI(client) {
       const actions = document.createElement('div'); actions.className = 'health-actions';
       const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'text-button'; edit.textContent = '编辑';
       edit.onclick = () => {
+        openRecord(kind);
         editing[kind] = row.id;
         $(`${kind}-time`).value = localTime(new Date(row.occurred_at)); $(`${kind}-note`).value = row.note ?? '';
         if (kind === 'food') { foodsDirty = true; renderFoods(row.foods); }
@@ -200,6 +220,7 @@ export function createHealthUI(client) {
     clearEditor(kind);
     $(`${kind}-cancel`).onclick = () => { clearEditor(kind); message(kind, '已取消编辑'); };
     $(`${kind}-refresh`).onclick = load;
+    $(`${kind}-new`).onclick = () => { clearEditor(kind); message(kind, ''); openRecord(kind); };
     $(`${kind}-prev`).onclick = () => { pages[kind]--; render(kind); };
     $(`${kind}-next`).onclick = () => { pages[kind]++; render(kind); };
     $(`${kind}-form`).onsubmit = async event => {

@@ -302,3 +302,6 @@ code { padding: 2px 6px; border-radius: 5px; background: var(--soft); }
   .health-row { flex-direction: column; gap: 5px; }
   .health-actions .secondary { padding: 0 12px; font-size: 13px; }
 }
+
+.health-entry { margin-top: 20px; }
+.health-history > .health-actions { margin-bottom: 18px; }

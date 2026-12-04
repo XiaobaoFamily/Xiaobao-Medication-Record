@@ -9,7 +9,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="./styles.css?v=33" />
+    <link rel="stylesheet" href="./styles.css?v=34" />
     <title>小宝大事记</title>
   </head>
   <body>
@@ -145,15 +145,16 @@
               <div class="segmented">
                 <label><input type="radio" name="type" value="inhaled" checked /><span>吸入药</span></label>
                 <label><input type="radio" name="type" value="oral" /><span>口服药</span></label>
-                <label><input type="radio" name="type" value="supplement" /><span>补剂</span></label>
                 <label><input type="radio" name="type" value="behavior" /><span>小宝行为</span></label>
                 <label><input type="radio" name="type" value="brushing" /><span>刷牙</span></label>
                 <label><input type="radio" name="type" value="elimination" /><span>排泄</span></label>
-                <label><input type="radio" name="type" value="vaccine" /><span>疫苗</span></label>
-                <label><input type="radio" name="type" value="illness" /><span>疾病</span></label>
+                <label><input type="radio" name="type" value="breathing" /><span>呼吸</span></label>
+                <label><input type="radio" name="type" value="weight" /><span>体重</span></label>
+                <label><input type="radio" name="type" value="food" /><span>食物</span></label>
               </div>
             </fieldset>
 
+            <div id="legacy-record-fields">
             <p id="medication-history-hint" class="form-hint">
               新增或调整药名、剂量、剂量单位或频率时，直接修改下方内容；保存后会自动加入医疗时间轴。
             </p>
@@ -243,7 +244,9 @@
             <button id="save-button" class="primary save-button" type="submit">保存记录</button>
             <button id="view-saved-record" class="secondary view-record-button hidden" type="button">查看刚保存的记录</button>
             <p id="form-message" class="form-message" role="status"></p>
+            </div>
           </form>
+          <div id="health-entry-panels"></div>
         </section>
 
         <section class="history hidden" data-tab-panel="dashboard" aria-labelledby="history-title">
@@ -484,6 +487,6 @@
     </template>
 
     <script src="./config.js"></script>
-    <script type="module" src="./app.js?v=33"></script>
+    <script type="module" src="./app.js?v=34"></script>
   </body>
 </html>

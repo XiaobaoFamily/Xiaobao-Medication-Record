@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createInsightsUI } from "./insights.js?v=33";
+import { createInsightsUI } from "./insights.js?v=34";
 
-import { createHealthUI } from "./health.js?v=33";
+import { createHealthUI, selectHealthEntry } from "./health.js?v=34";
 
 const config = window.APP_CONFIG ?? {};
 const configured =
@@ -421,6 +421,7 @@ function updateMedicationDefaults(rows) {
 }
 
 function applyTypeDefaults(type) {
+  selectHealthEntry(type);
   const isMedication = type === "inhaled" || type === "oral";
   const isSupplement = type === "supplement";
   show(elements.supplementActionField, isSupplement);
@@ -501,7 +502,11 @@ if (!configured) {
   const supabase = createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY, {
     auth: { persistSession: true, detectSessionInUrl: true },
   });
-  const healthUI = createHealthUI(supabase);
+  const healthUI = createHealthUI(supabase, (kind) => {
+    document.querySelector(`input[name="type"][value="${kind}"]`).checked = true;
+    applyTypeDefaults(kind);
+    setActiveTab("record");
+  });
   let allRecords = [];
   let medications = [];
   let medicalHistory = [];
@@ -1258,6 +1263,7 @@ if (!configured) {
   elements.recordForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const type = selectedType();
+    if (["breathing", "weight", "food"].includes(type)) return;
     const isMedication = type === "inhaled" || type === "oral";
     const isElimination = type === "elimination";
     const isMedicalEvent = type === "vaccine" || type === "illness";
