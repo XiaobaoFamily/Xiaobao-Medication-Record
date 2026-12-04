@@ -1,8 +1,8 @@
 import { foodTotals, displayNumber, kgToLbs, foodDay } from "./health-data.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createInsightsUI } from "./insights.js?v=40";
+import { createInsightsUI } from "./insights.js?v=41";
 
-import { createHealthUI, selectHealthEntry } from "./health.js?v=40";
+import { createHealthUI, selectHealthEntry } from "./health.js?v=41";
 
 const config = window.APP_CONFIG ?? {};
 const configured =
@@ -1123,10 +1123,12 @@ if (!configured) {
 
   function renderTodayCalories() {
     const total = $("#today-calories");
+    const card = total.closest(".calorie-metric");
     const loaded = healthUI.hasLoaded();
     show($("#today-calories-status"), !loaded);
     if (!loaded) {
       total.textContent = "0";
+      delete card.dataset.status;
       return;
     }
     const today = foodDay();
@@ -1134,7 +1136,10 @@ if (!configured) {
       .filter(row => row.kind === "food" && foodDay(row.occurred_at) === today)
       .flatMap(row => row.foods);
     const calories = foods.length ? foodTotals(foods).calories : 0;
-    total.textContent = displayNumber(calories);
+    const displayed = displayNumber(calories);
+    total.textContent = displayed;
+    const amount = Number(displayed);
+    card.dataset.status = amount >= 220 ? "high" : amount >= 200 ? "medium" : "low";
   }
 
   elements.dashboardTab.addEventListener("click", renderTodayCalories);

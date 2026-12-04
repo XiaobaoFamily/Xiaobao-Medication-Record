@@ -70,6 +70,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 34px 0 18px; }
 .daily-metrics { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1.25fr)) repeat(3, minmax(0, 1fr)); gap: 12px; }
 .calorie-metric { background: var(--soft); }
+.calorie-metric[data-status="low"] { border-color: #82ab91; background: #eaf5ed; }
+.calorie-metric[data-status="low"] strong { color: #28613c; }
+.calorie-metric[data-status="medium"] { border-color: #d6b866; background: #fff6d9; }
+.calorie-metric[data-status="medium"] strong { color: #80621f; }
+.calorie-metric[data-status="high"] { border-color: #cc775f; background: #fff0e9; }
+.calorie-metric[data-status="high"] strong { color: #9b3f2f; }
 .metric-sync-status { display: block; margin-top: 6px; }
 .metric { min-height: 132px; padding: 20px; border: 1px solid var(--line); border-radius: 20px; background: rgba(255,255,255,0.72); }
 .metric span { display: block; color: var(--muted); font-size: 0.78rem; font-weight: 700; }
