@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../health-data.js', import.meta.url), 'utf8');
-const { DEFAULT_FOODS, kgToLbs, lbsToKg, foodTotals, validateFoods, chicagoDay, foodDay, dailyHealthTrend, foodEntryDefaults } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const { DEFAULT_FOODS, kgToLbs, lbsToKg, scaleWeightKg, kgToScaleWeight, weightAxis, foodTotals, validateFoods, chicagoDay, foodDay, dailyHealthTrend, foodEntryDefaults } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const close = (actual, expected) => assert(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
 close(foodTotals(DEFAULT_FOODS).calories, 181.5);
 assert.deepEqual(foodTotals(DEFAULT_FOODS), { calories: 181.5, grams: 15, unknownGrams: false });
@@ -17,6 +17,20 @@ const snapshot = structuredClone(snack);
 snack[3].calories = 100; close(foodTotals(snapshot).calories, 193); close(foodTotals(snack).calories, 223);
 for (const kg of [0.1, 3.5, 4.25, 6]) close(lbsToKg(kgToLbs(kg)), kg);
 close(lbsToKg(1), 0.45359237);
+assert.equal(scaleWeightKg(11, 12.7), 5.35);
+assert.equal(scaleWeightKg(9, 14.7), 4.50);
+assert.equal(scaleWeightKg(0, 0), null);
+assert.equal(scaleWeightKg(11, 16), null);
+assert.equal(scaleWeightKg(11.5, 12.7), null);
+assert.equal(scaleWeightKg(11, NaN), null);
+assert.deepEqual(kgToScaleWeight(5.35), { pounds: 11, ounces: 12.7 });
+assert.deepEqual(kgToScaleWeight(lbsToKg(11 + 15.98 / 16)), { pounds: 12, ounces: 0 });
+for (const kg of [0.1, 4.49, 4.5, 5.35, 5.7]) {
+  const { pounds, ounces } = kgToScaleWeight(kg);
+  assert.equal(scaleWeightKg(pounds, ounces), kg);
+}
+assert.deepEqual(weightAxis([['2026-12-06', 5.35]]), { min: 4.3, max: 5.5, interval: 0.2 });
+assert.deepEqual(weightAxis([['2026-12-06', 4.5]]), { min: 4.3, max: 4.7, interval: 0.1 });
 assert.equal(chicagoDay('2026-12-04T05:59:00Z'), '2026-12-03');
 assert.equal(chicagoDay('2026-12-04T06:00:00Z'), '2026-12-04');
 assert.equal(chicagoDay('2026-07-04T04:59:00Z'), '2026-07-03');

@@ -1,8 +1,8 @@
-import { foodTotals, displayNumber, kgToLbs, foodDay } from "./health-data.js";
+import { foodTotals, displayNumber, foodDay } from "./health-data.js";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { createInsightsUI } from "./insights.js?v=41";
+import { createInsightsUI } from "./insights.js?v=42";
 
-import { createHealthUI, selectHealthEntry } from "./health.js?v=41";
+import { createHealthUI, selectHealthEntry } from "./health.js?v=42";
 
 const config = window.APP_CONFIG ?? {};
 const configured =
@@ -1206,7 +1206,7 @@ if (!configured) {
       if (row.type === "breathing") {
         dose.textContent = `${displayNumber(Number(row.value))} 次／分钟`;
       } else if (row.type === "weight") {
-        dose.textContent = `${displayNumber(Number(row.value))} kg / ${displayNumber(kgToLbs(row.value))} lbs`;
+        dose.textContent = `${Number(row.value).toFixed(2)} kg`;
       } else if (row.type === "food") {
         dose.textContent = `${displayNumber(foodTotals(row.foods).calories)} 卡 · ${row.foods.map(food => `${food.name} ${displayNumber(food.quantity)} ${food.unit}`).join("、")}`;
       } else if (row.type === "supplement") {

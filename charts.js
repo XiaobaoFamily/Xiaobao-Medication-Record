@@ -1,5 +1,6 @@
 import * as echarts from './vendor/echarts/echarts.esm.min.js';
 import { dateNumber, dayString } from './insights-data.js';
+import { WEIGHT_TARGET_KG, weightAxis } from './health-data.js';
 import { regimenColor } from './regimen-colors.js';
 
 const ink = '#24313d', muted = '#586976', episodeColor = '#3274a1', red = '#c44e52';
@@ -214,7 +215,7 @@ export function renderTimeChart(canvas, data) {
   });
 }
 
-export function renderDailyHealthChart(container, points, unit) {
+export function renderDailyHealthChart(container, points, unit, isWeight) {
   let chart = echarts.getInstanceByDom(container);
   if (!points.length) {
     disposeChart(container);
@@ -237,7 +238,7 @@ export function renderDailyHealthChart(container, points, unit) {
     const previous = series.at(-1)?.[0];
     // A missing day is unknown, so leave a break instead of drawing through it.
     if (timestamp - previous > 86_400_000) series.push([previous + 86_400_000, null]);
-    series.push([timestamp, value]);
+    series.push([timestamp, isWeight ? Number(value.toFixed(2)) : value]);
   }
   let first = series[0][0];
   let last = series.at(-1)[0];
@@ -247,9 +248,23 @@ export function renderDailyHealthChart(container, points, unit) {
     animation: false,
     grid: { left: 60, right: 25, top: 32, bottom: 38 },
     tooltip: { trigger: 'item', confine: true, renderMode: 'richText', formatter: ({ value: [timestamp, value] }) =>
-      `${new Date(timestamp).toISOString().slice(0, 10)}\n${Number(value.toFixed(2))} ${unit}` },
+      `${new Date(timestamp).toISOString().slice(0, 10)}\n${isWeight ? value.toFixed(2) : Number(value.toFixed(2))} ${unit}` },
     xAxis: { type: 'time', min: first, max: last, minInterval: 86_400_000, axisLabel: { hideOverlap: true } },
-    yAxis: { type: 'value', name: unit, scale: true },
-    series: [{ type: 'line', data: series, symbolSize: 8, itemStyle: { color: '#305f59' } }],
+    yAxis: {
+      type: 'value', name: unit, scale: true,
+      ...(isWeight ? { ...weightAxis(points), axisLabel: { formatter: value => value.toFixed(2) } } : {}),
+    },
+    series: [{
+      type: 'line', data: series, symbolSize: 8, itemStyle: { color: '#305f59' },
+      ...(isWeight ? {
+        markLine: {
+          silent: true,
+          symbol: 'none',
+          lineStyle: { type: 'dashed', color: '#926427' },
+          label: { position: 'insideEndTop', formatter: `目标 ${WEIGHT_TARGET_KG.toFixed(2)} kg` },
+          data: [{ yAxis: WEIGHT_TARGET_KG }],
+        },
+      } : {}),
+    }],
   });
 }

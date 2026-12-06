@@ -1,4 +1,4 @@
-import { kgToLbs, lbsToKg, displayNumber as fmt, validateFoods, foodTotals, foodDay, dailyHealthTrend, foodEntryDefaults } from './health-data.js';
+import { scaleWeightKg, kgToScaleWeight, displayNumber as fmt, validateFoods, foodTotals, foodDay, dailyHealthTrend, foodEntryDefaults } from './health-data.js';
 
 const $ = id => document.getElementById(id);
 import { renderDailyHealthChart } from './charts.js';
@@ -30,10 +30,11 @@ $('health-panels').innerHTML = Object.entries(titles).map(([kind, title]) => `
           <label><span>呼吸频率（次／分钟）</span><input id="breathing-value" type="number" min="0.1" step="any" inputmode="decimal" required /></label>
           <label><span>测量状态</span><select id="breathing-state"><option value="sleeping">睡眠中</option><option value="resting">安静休息</option><option value="active">活动后</option><option value="other">其他</option></select></label>
         ` : kind === 'weight' ? `
-          <div class="form-grid">
-            <label><span>体重（kg，保存单位）</span><input id="weight-kg" type="number" min="0.001" step="any" inputmode="decimal" required /></label>
-            <label><span>快速换算（lbs）</span><input id="weight-lbs" type="number" min="0.001" step="any" inputmode="decimal" /></label>
-          </div><p class="muted">输入 kg 或 lbs 自动换算，记录统一保存为 kg。</p>
+          <div class="weight-scale-fields">
+            <label><span>磅（lb）</span><input id="weight-lb" type="number" min="0" step="1" inputmode="numeric" placeholder="例如 11" required /></label>
+            <label><span>盎司（oz）</span><input id="weight-oz" type="number" min="0" max="15.9" step="0.1" inputmode="decimal" placeholder="例如 12.7" required /></label>
+          </div>
+          <p class="food-total">换算体重 <output id="weight-kg-preview" for="weight-lb weight-oz">—</output> kg</p>
         ` : `
           <label><span>食物分类</span>
             <select id="food-mode"><option value="staple">主食</option><option value="snack">零食</option><option value="settings">热量设置</option></select>
@@ -98,6 +99,12 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
   const errorText = error => /health_records|health_settings|schema cache|PGRST20[45]|42P01/i.test(error.message ?? error.code ?? '')
     ? '新功能的数据表尚未就绪，请先在 Supabase 运行 supabase/add_health_tracking.sql，然后刷新。'
     : `操作失败：${error.message ?? '请检查网络后重试。'}`;
+  function readWeightKg() {
+    return scaleWeightKg($('weight-lb').valueAsNumber, $('weight-oz').valueAsNumber);
+  }
+  function previewWeight() {
+    $('weight-kg-preview').textContent = readWeightKg()?.toFixed(2) ?? '—';
+  }
   function clearEditor(kind) {
     const keepCategory = kind === 'food' && !editing.food && foodMode.value === 'snack';
     delete editing[kind];
@@ -105,6 +112,7 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
     $(`${kind}-time`).value = localTime();
     $(`${kind}-save`).textContent = '保存记录';
     $(`${kind}-cancel`).classList.add('hidden');
+    if (kind === 'weight') previewWeight();
     if (kind === 'food') {
       foodMode.value = keepCategory ? 'snack' : 'staple';
       renderFoodDraft(defaults);
@@ -180,7 +188,7 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
     const container = $(`${kind}-chart`);
     container.classList.toggle('hidden', !points.length);
     $(`${kind}-chart-empty`).classList.toggle('hidden', Boolean(points.length));
-    renderDailyHealthChart(container, points, trends[kind].unit);
+    renderDailyHealthChart(container, points, trends[kind].unit, kind === 'weight');
   }
   function renderSelectedTrend() {
     const kind = $('trend-kind').value;
@@ -199,7 +207,7 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
       $(`${kind}-summary`).textContent = selected.length ? `${$('food-day').value}：${fmt(foodTotals(allFoods).calories)} 卡` : '';
     } else {
       const latest = selected[0];
-      $(`${kind}-summary`).textContent = latest ? `最近一次：${kind === 'weight' ? `${fmt(latest.value)} kg / ${fmt(kgToLbs(latest.value))} lbs` : `${fmt(latest.value)} 次／分钟`}` : '';
+      $(`${kind}-summary`).textContent = latest ? `最近一次：${kind === 'weight' ? `${Number(latest.value).toFixed(2)} kg` : `${fmt(latest.value)} 次／分钟`}` : '';
     }
     for (const row of selected.slice((pages[kind] - 1) * 10, pages[kind] * 10)) {
       const article = document.createElement('article'); article.className = 'health-row';
@@ -207,7 +215,7 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
       const time = document.createElement('time'); time.dateTime = row.occurred_at; time.textContent = timeLabel(row.occurred_at);
       const title = document.createElement('strong');
       title.textContent = kind === 'food' ? totalsLabel(row.foods) : kind === 'weight'
-        ? `${fmt(row.value)} kg / ${fmt(kgToLbs(row.value))} lbs` : `${fmt(row.value)} 次／分钟 · ${states[row.state] ?? '未注明状态'}`;
+        ? `${Number(row.value).toFixed(2)} kg` : `${fmt(row.value)} 次／分钟 · ${states[row.state] ?? '未注明状态'}`;
       main.append(time, title);
       if (kind === 'food') { const p = document.createElement('p'); p.textContent = row.foods.map(f => `${f.name} ${fmt(f.quantity)} ${f.unit}（${fmt(f.quantity / f.base * f.calories)} 卡）`).join('；'); main.append(p); }
       if (row.note) { const p = document.createElement('p'); p.textContent = row.note; main.append(p); }
@@ -218,7 +226,12 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
         editing[kind] = row.id;
         $(`${kind}-time`).value = localTime(new Date(row.occurred_at)); $(`${kind}-note`).value = row.note ?? '';
         if (kind === 'food') renderFoodDraft(row.foods);
-        else if (kind === 'weight') { $('weight-kg').value = row.value; $('weight-lbs').value = fmt(kgToLbs(row.value)); }
+        else if (kind === 'weight') {
+          const { pounds, ounces } = kgToScaleWeight(row.value);
+          $('weight-lb').value = pounds;
+          $('weight-oz').value = ounces.toFixed(1);
+          previewWeight();
+        }
         else { $('breathing-value').value = row.value; $('breathing-state').value = row.state ?? 'other'; }
         $(`${kind}-save`).textContent = '保存修改'; $(`${kind}-cancel`).classList.remove('hidden');
         $(`${kind}-form`).scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -298,7 +311,7 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
           payload.foods = validateFoods(readFoods()).filter(f => f.quantity > 0);
           if (!payload.foods.length) throw new Error('请至少填写一种食物的食用量。');
         } else {
-          payload.value = Number($(kind === 'weight' ? 'weight-kg' : 'breathing-value').value);
+          payload.value = kind === 'weight' ? readWeightKg() : $('breathing-value').valueAsNumber;
           if (!Number.isFinite(payload.value) || payload.value <= 0) throw new Error('请输入大于 0 的有效数值。');
           if (kind === 'breathing') payload.state = $('breathing-state').value;
         }
@@ -346,12 +359,8 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
     } catch (error) { if (version === generation) message('food', errorText(error), true); }
     finally { $('food-defaults').disabled = false; }
   };
-  $('weight-kg').oninput = () => {
-    const value = Number($('weight-kg').value); $('weight-lbs').value = value > 0 && Number.isFinite(value) ? Number(kgToLbs(value).toFixed(6)) : '';
-  };
-  $('weight-lbs').oninput = () => {
-    const value = Number($('weight-lbs').value); $('weight-kg').value = value > 0 && Number.isFinite(value) ? Number(lbsToKg(value).toFixed(6)) : '';
-  };
+  $('weight-lb').addEventListener('input', previewWeight);
+  $('weight-oz').addEventListener('input', previewWeight);
   return { load, getRows: () => rows, hasLoaded: () => ready, deleteHealthRecord, setSession(next) {
     if (session?.user.id === next?.user.id) { session = next; return; }
     session = next; generation++; rows = []; defaults = foodEntryDefaults(); ready = false; defaultsLoaded = false;

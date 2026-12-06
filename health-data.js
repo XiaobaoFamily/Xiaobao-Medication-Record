@@ -7,6 +7,40 @@ export const DEFAULT_FOODS = [
 ];
 export const kgToLbs = kg => kg / 0.45359237;
 export const lbsToKg = lbs => lbs * 0.45359237;
+export const WEIGHT_TARGET_KG = 4.5;
+
+export function scaleWeightKg(pounds, ounces) {
+  if (!Number.isInteger(pounds) || pounds < 0 ||
+      !Number.isFinite(ounces) || ounces < 0 || ounces >= 16) return null;
+  const kg = Number(lbsToKg(pounds + ounces / 16).toFixed(2));
+  return Number.isFinite(kg) && kg > 0 ? kg : null;
+}
+
+export function kgToScaleWeight(kg) {
+  const tenthsOfOunce = Math.round(kgToLbs(kg) * 160);
+  return { pounds: Math.floor(tenthsOfOunce / 160), ounces: (tenthsOfOunce % 160) / 10 };
+}
+
+export function weightAxis(points) {
+  const target = Math.round(WEIGHT_TARGET_KG * 100);
+  let lowest = target - 20;
+  let highest = target + 20;
+  for (const [, kg] of points) {
+    const hundredths = Math.round(kg * 100);
+    lowest = Math.min(lowest, hundredths - 5);
+    highest = Math.max(highest, hundredths + 5);
+  }
+
+  const span = highest - lowest;
+  const interval = [10, 20, 25, 50, 100, 200, 500].find(step => span <= step * 7)
+    ?? Math.ceil(span / 700) * 100;
+  return {
+    min: (target + Math.floor((lowest - target) / interval) * interval) / 100,
+    max: (target + Math.ceil((highest - target) / interval) * interval) / 100,
+    interval: interval / 100,
+  };
+}
+
 export const displayNumber = n => Number(n.toFixed(2)).toString();
 export function validateFoods(foods) {
   if (!Array.isArray(foods) || !foods.length) throw new Error('请至少填写一种食物。');
