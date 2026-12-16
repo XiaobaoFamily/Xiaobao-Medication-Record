@@ -127,9 +127,14 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
   function totalsLabel(foods) {
     return `${fmt(foodTotals(foods).calories)} 卡`;
   }
+  const canRateMessage = '请先在「热量设置」中填写湿粮每罐的热量。';
+  function needsCanRate(foods) {
+    return foods.some(f => f.name === '湿粮' && f.unit === '罐' && f.quantity > 0 && !f.calories);
+  }
   function preview() {
     try {
-      $('food-preview').textContent = `本次热量：${totalsLabel(readFoods())}`;
+      const foods = readFoods();
+      $('food-preview').textContent = needsCanRate(foods) ? canRateMessage : `本次热量：${totalsLabel(foods)}`;
     } catch {
       $('food-preview').textContent = '请输入有效的食用量。';
     }
@@ -145,8 +150,10 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
     input.step = 'any';
     input.inputMode = 'decimal';
     input.value = value;
-    input.setAttribute('aria-label', `${food.name}${field}`);
-    label.append(name, input);
+    const unit = document.createElement('span');
+    unit.textContent = field === '食用量' ? food.unit : `卡/${food.unit}`;
+    input.setAttribute('aria-label', `${food.name}${field}（${unit.textContent}）`);
+    label.append(name, input, unit);
     return { food, label, input };
   }
   function updateFoodMode() {
@@ -173,7 +180,7 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
   function updateDraftRates() {
     if (editing.food) return;
     for (const entry of foodDraft) {
-      entry.food = defaults.find(food => food.name === entry.food.name) ?? entry.food;
+      entry.food = defaults.find(food => food.name === entry.food.name && food.unit === entry.food.unit) ?? entry.food;
     }
     if (foodMode.value !== 'settings') preview();
   }
@@ -309,6 +316,7 @@ export function createHealthUI(client, openRecord, onRowsChanged) {
           if (!editing.food && foodMode.value === 'settings') return;
           if (!editing.food && !defaultsLoaded) throw new Error('请先同步热量设置，再保存食物记录。');
           payload.foods = validateFoods(readFoods()).filter(f => f.quantity > 0);
+          if (needsCanRate(payload.foods)) throw new Error(canRateMessage);
           if (!payload.foods.length) throw new Error('请至少填写一种食物的食用量。');
         } else {
           payload.value = kind === 'weight' ? readWeightKg() : $('breathing-value').valueAsNumber;

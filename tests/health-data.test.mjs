@@ -66,9 +66,15 @@ assert.deepEqual(dailyHealthTrend(rows, 'weight'), [['2026-12-04', 4.25]]);
 assert.deepEqual(dailyHealthTrend(rows, 'food'), [['2026-12-04', 363], ['2026-12-05', 181.5]]);
 const entryDefaults = foodEntryDefaults();
 assert.deepEqual(entryDefaults.map(food => [food.base, food.calories, food.quantity]), [
-  [1, 1.67, 0], [1, 1, 0], [1, 15, 0], [1, 80, 1.5], [1, 4.1, 15],
+  [1, 1.67, 0], [1, 1, 0], [1, 15, 0], [1, 80, 1.5], [1, 0, 0], [1, 4.1, 15],
 ]);
-const oldSettings = structuredClone(DEFAULT_FOODS);
+const oldSettings = structuredClone(DEFAULT_FOODS).filter(food => food.unit !== '罐');
+const wet = foodEntryDefaults(oldSettings).filter(food => food.name === '湿粮');
+assert.deepEqual(wet.map(f => [f.unit, f.quantity, f.calories]), [['袋', 1.5, 80], ['罐', 0, 0]]);
+wet[1].calories = 110;
+const mixed = foodEntryDefaults(wet.reverse()).filter(food => food.name === '湿粮');
+mixed[1].quantity = 0.5;
+assert.deepEqual(foodTotals(mixed), { calories: 175, grams: 0, unknownGrams: false });
 oldSettings[0].calories = 6;
 oldSettings[3].quantity = 3;
 assert.equal(foodEntryDefaults(oldSettings)[0].calories, 2);

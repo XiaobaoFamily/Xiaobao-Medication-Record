@@ -3,6 +3,7 @@ export const DEFAULT_FOODS = [
   { name: '小冻干', unit: '颗', base: 1, calories: 1, grams: null, quantity: 0 },
   { name: '猫条', unit: '根', trackGrams: false, base: 1, calories: 15, grams: null, quantity: 0 },
   { name: '湿粮', unit: '袋', trackGrams: false, base: 1, calories: 80, grams: null, quantity: 1.5 },
+  { name: '湿粮', unit: '罐', trackGrams: false, base: 1, calories: 0, grams: null, quantity: 0 },
   { name: '干粮', unit: '克', base: 1, calories: 4.1, grams: 1, quantity: 15 },
 ];
 export const kgToLbs = kg => kg / 0.45359237;

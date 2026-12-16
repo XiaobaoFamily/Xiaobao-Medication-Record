@@ -317,5 +317,5 @@ code { padding: 2px 6px; border-radius: 5px; background: var(--soft); }
 .health-entry { margin-top: 20px; }
 .health-history > .health-actions { margin-bottom: 18px; }
 .food-lines { display: grid; gap: 10px; }
-.food-line { display: grid; grid-template-columns: 1fr minmax(90px, 40%); align-items: center; gap: 12px; }
+.food-line { display: grid; grid-template-columns: 1fr minmax(90px, 40%) auto; align-items: center; gap: 12px; }
 .food-line > span:first-child { margin: 0; }
