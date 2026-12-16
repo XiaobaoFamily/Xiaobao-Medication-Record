@@ -687,9 +687,9 @@ insert into public.health_settings (id, foods) values ('food_defaults', '[
   {"name":"大冻干","unit":"颗","base":3,"calories":5,"grams":null,"quantity":0},
   {"name":"小冻干","unit":"颗","base":1,"calories":1,"grams":null,"quantity":0},
   {"name":"猫条","unit":"根","base":1,"calories":15,"grams":null,"trackGrams":false,"quantity":0},
-  {"name":"湿粮","unit":"袋","base":1,"calories":80,"grams":null,"trackGrams":false,"quantity":1.5},
+  {"name":"湿粮","unit":"袋","base":1,"calories":80,"grams":null,"trackGrams":false,"quantity":0},
   {"name":"湿粮","unit":"罐","base":1,"calories":0,"grams":null,"trackGrams":false,"quantity":0},
-  {"name":"干粮","unit":"克","base":1,"calories":4.1,"grams":1,"quantity":15}
+  {"name":"干粮","unit":"克","base":1,"calories":4.1,"grams":1,"quantity":0}
 ]'::jsonb) on conflict (id) do nothing;
 
 notify pgrst, 'reload schema';

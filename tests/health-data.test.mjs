@@ -3,9 +3,12 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../health-data.js', import.meta.url), 'utf8');
 const { DEFAULT_FOODS, kgToLbs, lbsToKg, scaleWeightKg, kgToScaleWeight, weightAxis, foodTotals, validateFoods, chicagoDay, foodDay, dailyHealthTrend, foodEntryDefaults } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 const close = (actual, expected) => assert(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
-close(foodTotals(DEFAULT_FOODS).calories, 181.5);
-assert.deepEqual(foodTotals(DEFAULT_FOODS), { calories: 181.5, grams: 15, unknownGrams: false });
-const snack = structuredClone(DEFAULT_FOODS);
+assert.ok(DEFAULT_FOODS.every(food => food.quantity === 0));
+const meal = structuredClone(DEFAULT_FOODS);
+meal.find(food => food.unit === '袋').quantity = 1.5;
+meal.find(food => food.unit === '克').quantity = 15;
+assert.deepEqual(foodTotals(meal), { calories: 181.5, grams: 15, unknownGrams: false });
+const snack = structuredClone(meal);
 snack[0].quantity = 3; snack[1].quantity = 2; snack[2].quantity = 0.3;
 close(foodTotals(snack).calories, 193);
 assert.equal(foodTotals(snack).unknownGrams, true);
@@ -57,28 +60,29 @@ const rows = [
   { kind: 'breathing', occurred_at: '2026-12-06T18:00Z', value: 29 },
   { kind: 'weight', occurred_at: '2026-12-04T18:00Z', value: 4.5 },
   { kind: 'weight', occurred_at: '2026-12-05T01:00Z', value: 4 },
-  { kind: 'food', occurred_at: '2026-12-05T11:59Z', foods: DEFAULT_FOODS },
-  { kind: 'food', occurred_at: '2026-12-04T12:00Z', foods: DEFAULT_FOODS },
-  { kind: 'food', occurred_at: '2026-12-05T12:00Z', foods: DEFAULT_FOODS },
+  { kind: 'food', occurred_at: '2026-12-05T11:59Z', foods: meal },
+  { kind: 'food', occurred_at: '2026-12-04T12:00Z', foods: meal },
+  { kind: 'food', occurred_at: '2026-12-05T12:00Z', foods: meal },
 ];
 assert.deepEqual(dailyHealthTrend(rows, 'breathing'), [['2026-12-04', 28], ['2026-12-06', 29]]);
 assert.deepEqual(dailyHealthTrend(rows, 'weight'), [['2026-12-04', 4.25]]);
 assert.deepEqual(dailyHealthTrend(rows, 'food'), [['2026-12-04', 363], ['2026-12-05', 181.5]]);
 const entryDefaults = foodEntryDefaults();
 assert.deepEqual(entryDefaults.map(food => [food.base, food.calories, food.quantity]), [
-  [1, 1.67, 0], [1, 1, 0], [1, 15, 0], [1, 80, 1.5], [1, 0, 0], [1, 4.1, 15],
+  [1, 1.67, 0], [1, 1, 0], [1, 15, 0], [1, 80, 0], [1, 0, 0], [1, 4.1, 0],
 ]);
-const oldSettings = structuredClone(DEFAULT_FOODS).filter(food => food.unit !== '罐');
+const oldSettings = structuredClone(meal).filter(food => food.unit !== '罐');
 const wet = foodEntryDefaults(oldSettings).filter(food => food.name === '湿粮');
-assert.deepEqual(wet.map(f => [f.unit, f.quantity, f.calories]), [['袋', 1.5, 80], ['罐', 0, 0]]);
+assert.deepEqual(wet.map(f => [f.unit, f.quantity, f.calories]), [['袋', 0, 80], ['罐', 0, 0]]);
 wet[1].calories = 110;
 const mixed = foodEntryDefaults(wet.reverse()).filter(food => food.name === '湿粮');
+mixed[0].quantity = 1.5;
 mixed[1].quantity = 0.5;
 assert.deepEqual(foodTotals(mixed), { calories: 175, grams: 0, unknownGrams: false });
 oldSettings[0].calories = 6;
 oldSettings[3].quantity = 3;
 assert.equal(foodEntryDefaults(oldSettings)[0].calories, 2);
-assert.equal(foodEntryDefaults(oldSettings)[3].quantity, 1.5);
+assert.ok(foodEntryDefaults(oldSettings).every(food => food.quantity === 0));
 const sql = await readFile(new URL('../supabase/add_health_tracking.sql', import.meta.url), 'utf8');
 const seeded = JSON.parse(sql.match(/values \('food_defaults', '(\[[\s\S]*?\])'::jsonb/)[1]);
 assert.deepEqual(seeded, DEFAULT_FOODS, 'Database and UI defaults agree');
